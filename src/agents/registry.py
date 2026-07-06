@@ -14,6 +14,18 @@ def standard_agent_registry() -> list[AgentSpec]:
             metric="system health",
         ),
         AgentSpec(
+            role=AgentRole.META,
+            name="TradingSystem",
+            responsibilities=[
+                "end-to-end integration",
+                "data sync + pipeline orchestration",
+                "graduation stage management",
+                "pre-live checklist",
+            ],
+            not_responsible=["individual agent logic"],
+            metric="pipeline completion rate",
+        ),
+        AgentSpec(
             role=AgentRole.DATA,
             name="DataAgent",
             responsibilities=["MT5 fetch", "validation", "lineage"],

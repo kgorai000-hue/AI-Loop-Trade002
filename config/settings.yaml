@@ -257,6 +257,13 @@ ops:
   rollback_max_error_rate: 0.05
   rollback_min_sharpe: 0.5
 
+# Lesson 21: project integration and graduation path
+project:
+  graduation_stage: paper          # backtest | paper | small_live | scale_up
+  min_backtest_sharpe: 1.0
+  max_backtest_drawdown_pct: 20.0
+  sync_before_run: false
+
 # Lesson 11: マルチエージェント協調（MetaAgent、仲裁、並列分析）
 multi_agent:
   enabled: true

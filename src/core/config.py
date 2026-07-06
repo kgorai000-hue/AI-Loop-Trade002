@@ -231,6 +231,14 @@ class OpsConfig:
 
 
 @dataclass
+class ProjectConfig:
+    graduation_stage: str
+    min_backtest_sharpe: float
+    max_backtest_drawdown_pct: float
+    sync_before_run: bool
+
+
+@dataclass
 class MultiAgentConfig:
     enabled: bool
     evolution_stage: int
@@ -419,6 +427,7 @@ class AppConfig:
     costs: CostConfig
     risk: RiskConfig
     ops: OpsConfig
+    project: ProjectConfig
     stats: StatsConfig
     indicators: IndicatorsConfig
     strategies: StrategiesConfig
@@ -524,6 +533,7 @@ def load_config(
     decision_cfg = config_data.get("decision", {})
     execution_cfg = config_data.get("execution", {})
     ops_cfg = config_data.get("ops", {})
+    project_cfg = config_data.get("project", {})
     multi_agent_cfg = config_data.get("multi_agent", {})
     regime_cfg = config_data.get("regime", {})
     resilience_cfg = config_data.get("resilience", {})
@@ -846,6 +856,12 @@ def load_config(
             canary_initial_weight=float(ops_cfg.get("canary_initial_weight", 0.05)),
             rollback_max_error_rate=float(ops_cfg.get("rollback_max_error_rate", 0.05)),
             rollback_min_sharpe=float(ops_cfg.get("rollback_min_sharpe", 0.5)),
+        ),
+        project=ProjectConfig(
+            graduation_stage=str(project_cfg.get("graduation_stage", "paper")),
+            min_backtest_sharpe=float(project_cfg.get("min_backtest_sharpe", 1.0)),
+            max_backtest_drawdown_pct=float(project_cfg.get("max_backtest_drawdown_pct", 20.0)),
+            sync_before_run=bool(project_cfg.get("sync_before_run", False)),
         ),
         stats=StatsConfig(
             analysis_timeframe=str(stats_cfg.get("analysis_timeframe", "D1")),

@@ -3,9 +3,11 @@ from __future__ import annotations
 import logging
 import time
 
+from typing import TYPE_CHECKING
+
 from src.core.config import AppConfig
 from src.core.mt5_connector import MT5Connector
-from src.core.types import ExecutionPlan, MultiAgentReport, PipelineResult
+from src.core.types import ExecutionPlan, MultiAgentReport
 from src.data.store import OHLCVStore
 from src.ops.alerts import AlertManager
 from src.ops.checklist import post_market_checklist, pre_market_checklist, reconcile_positions
@@ -13,6 +15,9 @@ from src.ops.logging import StructuredTradeLogger, new_trace_id
 from src.ops.monitoring import FourLayerMonitor, build_monitoring_context
 from src.ops.schedule import MarketSessionScheduler
 from src.ops.types import OpsReport
+
+if TYPE_CHECKING:
+    from src.agents.meta_agent import PipelineResult
 
 logger = logging.getLogger(__name__)
 
@@ -33,7 +38,7 @@ class OperationsAgent:
 
     def assess(
         self,
-        pipeline_result: PipelineResult | None = None,
+        pipeline_result: "PipelineResult | None" = None,
         multi_agent_report: MultiAgentReport | None = None,
     ) -> OpsReport:
         if not self.cfg.enabled:
@@ -155,7 +160,7 @@ class OperationsAgent:
             return {}
 
     @staticmethod
-    def _local_position_map(result: PipelineResult) -> dict[str, float]:
+    def _local_position_map(result: "PipelineResult") -> dict[str, float]:
         lots: dict[str, float] = {}
         for plan in result.execution_plans:
             if plan.filled_lots > 0:
