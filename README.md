@@ -1,8 +1,16 @@
 # MT5 Multi-Agent Trading System
 
-Modular monolith quantitative trading system built from [AI Quantitative Trading: Zero to One](https://waylandz.com/quant-book-ja/) (Lessons 1-21).
+Modular monolith quantitative trading system built from [AI Quantitative Trading: Zero to One](https://waylandz.com/quant-book-ja/) (Lessons 1-22, complete).
 
 Single Python process orchestrating specialized agents: regime detection, signal generation, portfolio construction, risk control, cost estimation, execution simulation, and production operations monitoring.
+
+## Course Complete (Lesson 22)
+
+```bash
+python scripts/course_summary.py --paper-only
+```
+
+Review core insights, misconception checklist, LLM boundaries, and self-check quiz. Future extension stubs (HFT, alt data, distributed agents) live in `src/extensions/` — not wired into the live pipeline.
 
 ## Requirements
 
@@ -40,7 +48,7 @@ src/
   system/                   # Integration, architecture, lifecycle
   execution/                # Cost models, simulator, telemetry
   ops/                      # Production monitoring and alerts
-  risk/ portfolio/ online/  # Lessons 15-17 modules
+  extensions/               # Future stubs (HFT, alt data, distributed) - L22
 scripts/                    # Reports and validation tools
 tests/                      # Unit and integration tests
 ```
@@ -73,6 +81,17 @@ All agents communicate via typed dataclasses in one process (modular monolith). 
 | `scripts/run_backtest_validation.py` | Backtest quality gate (L7) |
 | `scripts/dry_run_pipeline.py` | Detailed pipeline output |
 | `scripts/project_report.py` | Lesson 21 report |
+| `scripts/course_summary.py` | Lesson 22 course summary |
+
+## Future Extensions (Lesson 22.4)
+
+Skeleton only — implement when strategy logic is validated:
+
+| Module | Direction |
+|--------|-----------|
+| `src/extensions/hft.py` | Order book, latency budgets |
+| `src/extensions/alt_data.py` | Alternative data providers |
+| `src/extensions/distributed.py` | Agent service extraction criteria |
 
 ## Configuration
 
