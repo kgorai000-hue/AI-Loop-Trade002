@@ -204,7 +204,11 @@ class HedgingAgent:
     def _signal_notional(self, signal: TradeSignal) -> float:
         try:
             info = fetch_market_symbol_info(self.connector, self.config, signal.symbol)
-            lots = self.config.trading.default_lots * signal.strength
+            lots = (
+                signal.requested_lots
+                if signal.requested_lots is not None
+                else self.config.trading.default_lots * signal.strength
+            )
             price = info.ask if signal.side == SignalSide.BUY else info.bid
             return abs(info.contract_size * lots * price)
         except Exception:  # noqa: BLE001

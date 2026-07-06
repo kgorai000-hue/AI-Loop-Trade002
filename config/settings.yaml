@@ -170,6 +170,21 @@ hedging:
   default_symbol_beta: 1.0
   retail_viable: false
 
+# Lesson 10: 予測→判断（DecisionAgent: Half-Kelly + Van Tharp + リスクパリティ）
+decision:
+  enabled: true
+  win_rate: 0.55
+  reward_risk_ratio: 1.5
+  risk_pct_per_trade: 0.01
+  use_risk_parity: true
+  min_confidence: 0.1
+  fallback_lots: null
+
+execution:
+  max_retries: 3
+  retry_backoff_seconds: 1.0
+  circuit_breaker_threshold: 5
+
 # Lesson 09: 教師あり学習（IC/IR 評価、パイプライン統合は ml.enabled で制御）
 ml:
   enabled: false

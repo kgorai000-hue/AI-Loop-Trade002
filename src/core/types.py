@@ -63,6 +63,34 @@ class TradeSignal:
     reason: str
     mode: SignalMode = SignalMode.NONE
     strategy: StrategyKind = StrategyKind.UNCERTAIN
+    predicted_return: float | None = None
+    confidence: float | None = None
+    requested_lots: float | None = None
+
+
+@dataclass
+class AgentState:
+    """Agent context: market + account + positions (Lesson 10.2)."""
+    equity: float
+    free_margin: float
+    current_exposure_pct: float
+    open_position_lots: dict[str, float]
+
+
+@dataclass
+class DecisionReport:
+    symbol: str
+    side: SignalSide
+    predicted_return: float
+    confidence: float
+    annualized_volatility: float
+    half_kelly_cap_pct: float
+    van_tharp_cap_pct: float
+    hard_cap_pct: float
+    portfolio_weight_pct: float
+    final_position_pct: float
+    requested_lots: float
+    reason: str
 
 
 @dataclass

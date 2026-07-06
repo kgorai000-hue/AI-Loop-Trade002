@@ -13,6 +13,7 @@ from src.agents.portfolio_agent import PortfolioAgent
 from src.core.config import AppConfig
 from src.core.mt5_connector import MT5Connector
 from src.core.types import (
+    DecisionReport,
     ExecutionPlan,
     MonitorReport,
     PositionAction,
@@ -21,8 +22,11 @@ from src.core.types import (
     SymbolStatsReport,
     TradeSignal,
 )
+from src.agents.decision_agent import DecisionAgent
 from src.agents.hedging_agent import HedgeReport, HedgingAgent
+from src.data.store import OHLCVStore
 from src.execution.cost_model import CostModel
+from src.execution.exceptions import ExecutionError
 from src.market.symbol_info import fetch_market_symbol_info
 from src.stats.returns import log_returns
 from src.stats.risk import volatility
@@ -35,7 +39,9 @@ class PipelineResult:
     research_reports: list[SymbolStatsReport] = field(default_factory=list)
     market_regime: RegimeAssessment | None = None
     regime_map: dict[str, RegimeAssessment] = field(default_factory=dict)
+    raw_signals: list[TradeSignal] = field(default_factory=list)
     signals: list[TradeSignal] = field(default_factory=list)
+    decision_reports: list[DecisionReport] = field(default_factory=list)
     risk_decisions: list[RiskDecision] = field(default_factory=list)
     execution_plans: list[ExecutionPlan] = field(default_factory=list)
     monitor_reports: list[MonitorReport] = field(default_factory=list)
@@ -60,6 +66,7 @@ class TradingPipeline:
         self.regime_agent = RegimeAgent(config, store)
         self.portfolio_agent = PortfolioAgent(config, store)
         self.risk_agent = RiskAgent(config, connector, store)
+        self.decision_agent = DecisionAgent(config, connector, store, self.risk_agent)
         self.execution_agent = ExecutionAgent(config, connector, self.cost_model)
         self.monitor_agent = MonitorAgent(config)
         self.position_agent = PositionAgent(config, connector, store)
@@ -88,12 +95,20 @@ class TradingPipeline:
             if assessment is not None:
                 result.regime_map[symbol] = assessment
 
-        result.signals = self.portfolio_agent.scan(symbols, result.regime_map)
-        logger.info("PortfolioAgent: %d signal(s)", len(result.signals))
+        result.raw_signals = self.portfolio_agent.scan(symbols, result.regime_map)
+        logger.info("PortfolioAgent: %d raw signal(s)", len(result.raw_signals))
+
+        result.signals, result.decision_reports = self.decision_agent.decide(result.raw_signals)
+        logger.info(
+            "DecisionAgent: %d sized signal(s), %d report(s)",
+            len(result.signals),
+            len(result.decision_reports),
+        )
 
         for signal in result.signals:
             regime = result.regime_map.get(signal.symbol)
-            risk = self.risk_agent.review(signal, self.config.trading.default_lots, regime)
+            requested = signal.requested_lots if signal.requested_lots is not None else self.config.trading.default_lots
+            risk = self.risk_agent.review(signal, requested, regime)
             result.risk_decisions.append(risk)
             if risk.approved_lots <= 0:
                 logger.info("RiskAgent rejected %s: %s", signal.symbol, risk.reason)
@@ -110,7 +125,11 @@ class TradingPipeline:
             daily_vol = volatility(rets, annualize=False) if len(rets) else 0.02
 
             plan = self.execution_agent.plan(signal, risk, symbol_info, daily_vol)
-            executed = self.execution_agent.execute(plan)
+            try:
+                executed = self.execution_agent.execute(plan)
+            except ExecutionError as exc:
+                logger.error("ExecutionAgent failed for %s: %s", signal.symbol, exc)
+                executed = plan
             result.execution_plans.append(executed)
 
             monitor = self.monitor_agent.review(executed)

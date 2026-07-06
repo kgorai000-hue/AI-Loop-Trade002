@@ -63,6 +63,8 @@ class PairStrategyAgent:
                         strength=leg_a.strength,
                         mode=SignalMode.MEAN_REVERSION,
                         strategy=StrategyKind.PAIRS,
+                        predicted_return=leg_a.strength * 0.01,
+                        confidence=leg_a.strength,
                         reason=leg_a.reason,
                     )
                 )
@@ -75,6 +77,8 @@ class PairStrategyAgent:
                         strength=leg_b.strength,
                         mode=SignalMode.MEAN_REVERSION,
                         strategy=StrategyKind.PAIRS,
+                        predicted_return=leg_b.strength * 0.01,
+                        confidence=leg_b.strength,
                         reason=leg_b.reason,
                     )
                 )

@@ -1,23 +1,33 @@
 from __future__ import annotations
 
 import logging
+import time
 
 from src.core.config import AppConfig
 from src.core.mt5_connector import MT5Connector
 from src.core.types import ExecutionPlan, RiskDecision, TradeSignal
 from src.execution.cost_model import CostModel
+from src.execution.exceptions import (
+    ApiTimeoutError,
+    ExecutionAttempt,
+    ExecutionError,
+    OrderRejectedError,
+)
 from src.market.symbol_info import MarketSymbolInfo
 
 logger = logging.getLogger(__name__)
 
 
 class ExecutionAgent:
-    """Plan order execution and estimate costs (Lesson 02 lifecycle: step 3)."""
+    """Plan order execution, estimate costs, handle exceptions (Lesson 02 + 10.5)."""
 
     def __init__(self, config: AppConfig, connector: MT5Connector, cost_model: CostModel) -> None:
         self.config = config
         self.connector = connector
         self.cost_model = cost_model
+        self.execution_cfg = config.execution
+        self._consecutive_failures = 0
+        self._circuit_open = False
 
     def plan(
         self,
@@ -53,15 +63,65 @@ class ExecutionAgent:
         )
 
     def execute(self, plan: ExecutionPlan) -> ExecutionPlan:
-        if self.config.trading.dry_run:
-            logger.info(
-                "[DRY RUN] %s %s %.2f lots via %s | %s",
-                plan.side.value.upper(),
-                plan.symbol,
-                plan.lots,
-                plan.order_type,
-                plan.reason,
+        if self._circuit_open:
+            raise OrderRejectedError(
+                "circuit breaker open after repeated execution failures; fail-fast"
             )
+
+        if self.config.trading.dry_run:
+            return self._execute_dry_run(plan)
+
+        attempts: list[ExecutionAttempt] = []
+        last_error: ExecutionError | None = None
+
+        for attempt in range(1, self.execution_cfg.max_retries + 1):
+            try:
+                result = self._execute_live(plan)
+                self._consecutive_failures = 0
+                return result
+            except ExecutionError as exc:
+                last_error = exc
+                attempts.append(
+                    ExecutionAttempt(
+                        attempt=attempt,
+                        success=False,
+                        message=str(exc),
+                        exception_kind=exc.kind,
+                    )
+                )
+                logger.warning(
+                    "Execution attempt %d/%d failed (%s): %s",
+                    attempt,
+                    self.execution_cfg.max_retries,
+                    exc.kind.value,
+                    exc,
+                )
+                if attempt < self.execution_cfg.max_retries:
+                    time.sleep(self.execution_cfg.retry_backoff_seconds * attempt)
+
+        self._consecutive_failures += 1
+        if self._consecutive_failures >= self.execution_cfg.circuit_breaker_threshold:
+            self._circuit_open = True
+            logger.error("Execution circuit breaker opened after %d failures", self._consecutive_failures)
+
+        if last_error is not None:
+            raise last_error
+        raise ApiTimeoutError("execution failed without specific error")
+
+    def _execute_dry_run(self, plan: ExecutionPlan) -> ExecutionPlan:
+        if plan.lots <= 0:
+            logger.info("[DRY RUN] skip zero-lot plan for %s", plan.symbol)
             return plan
 
+        logger.info(
+            "[DRY RUN] %s %s %.2f lots via %s | %s",
+            plan.side.value.upper(),
+            plan.symbol,
+            plan.lots,
+            plan.order_type,
+            plan.reason,
+        )
+        return plan
+
+    def _execute_live(self, plan: ExecutionPlan) -> ExecutionPlan:
         raise RuntimeError("Live execution is disabled. Set trading.dry_run=false to enable later.")

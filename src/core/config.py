@@ -144,6 +144,24 @@ class StrategiesConfig:
 
 
 @dataclass
+class DecisionConfig:
+    enabled: bool
+    win_rate: float
+    reward_risk_ratio: float
+    risk_pct_per_trade: float
+    use_risk_parity: bool
+    min_confidence: float
+    fallback_lots: float | None
+
+
+@dataclass
+class ExecutionConfig:
+    max_retries: int
+    retry_backoff_seconds: float
+    circuit_breaker_threshold: int
+
+
+@dataclass
 class MLConfig:
     enabled: bool
     model_type: str
@@ -214,6 +232,8 @@ class AppConfig:
     data: DataConfig
     backtest: BacktestConfig
     hedging: HedgingConfig
+    decision: DecisionConfig
+    execution: ExecutionConfig
     ml: MLConfig
     trading: TradingConfig
     costs: CostConfig
@@ -320,6 +340,8 @@ def load_config(
     pair_cfg = strategies_cfg.get("pairs_trading", {})
     backtest_cfg = config_data.get("backtest", {})
     hedging_cfg = config_data.get("hedging", {})
+    decision_cfg = config_data.get("decision", {})
+    execution_cfg = config_data.get("execution", {})
     ml_cfg = config_data.get("ml", {})
 
     default_timeframe = str(data_cfg.get("default_timeframe", "H1"))
@@ -408,6 +430,24 @@ def load_config(
             min_beta_observations=int(hedging_cfg.get("min_beta_observations", 60)),
             default_symbol_beta=float(hedging_cfg.get("default_symbol_beta", 1.0)),
             retail_viable=bool(hedging_cfg.get("retail_viable", False)),
+        ),
+        decision=DecisionConfig(
+            enabled=bool(decision_cfg.get("enabled", True)),
+            win_rate=float(decision_cfg.get("win_rate", 0.55)),
+            reward_risk_ratio=float(decision_cfg.get("reward_risk_ratio", 1.5)),
+            risk_pct_per_trade=float(decision_cfg.get("risk_pct_per_trade", 0.01)),
+            use_risk_parity=bool(decision_cfg.get("use_risk_parity", True)),
+            min_confidence=float(decision_cfg.get("min_confidence", 0.1)),
+            fallback_lots=(
+                float(decision_cfg["fallback_lots"])
+                if decision_cfg.get("fallback_lots") is not None
+                else None
+            ),
+        ),
+        execution=ExecutionConfig(
+            max_retries=int(execution_cfg.get("max_retries", 3)),
+            retry_backoff_seconds=float(execution_cfg.get("retry_backoff_seconds", 1.0)),
+            circuit_breaker_threshold=int(execution_cfg.get("circuit_breaker_threshold", 5)),
         ),
         ml=MLConfig(
             enabled=bool(ml_cfg.get("enabled", False)),

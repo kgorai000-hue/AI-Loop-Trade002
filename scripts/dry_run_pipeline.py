@@ -74,11 +74,29 @@ def main() -> int:
         if len(result.research_reports) > 5:
             print(f"  ... and {len(result.research_reports) - 5} more")
 
-        print(f"\n=== Signals ({len(result.signals)}) ===")
-        for signal in result.signals:
+        print(f"\n=== Raw Signals ({len(result.raw_signals)}) ===")
+        for signal in result.raw_signals:
+            pred = signal.predicted_return if signal.predicted_return is not None else signal.strength * 0.01
+            conf = signal.confidence if signal.confidence is not None else signal.strength
             print(
                 f"  {signal.symbol:12} {signal.side.value:4} {signal.strategy.value:18} "
-                f"strength={signal.strength:.3f} | {signal.reason}"
+                f"pred={pred:+.3%} conf={conf:.2f} | {signal.reason}"
+            )
+
+        print(f"\n=== Decisions ({len(result.decision_reports)}) ===")
+        for report in result.decision_reports:
+            print(
+                f"  {report.symbol:12} {report.side.value:4} "
+                f"lots={report.requested_lots:.2f} final={report.final_position_pct:.2f}% | "
+                f"kelly={report.half_kelly_cap_pct:.1f}% van_tharp={report.van_tharp_cap_pct:.1f}%"
+            )
+
+        print(f"\n=== Sized Signals ({len(result.signals)}) ===")
+        for signal in result.signals:
+            lots = signal.requested_lots if signal.requested_lots is not None else 0.0
+            print(
+                f"  {signal.symbol:12} {signal.side.value:4} {signal.strategy.value:18} "
+                f"requested_lots={lots:.2f} | {signal.reason}"
             )
 
         print(f"\n=== Risk Decisions ({len(result.risk_decisions)}) ===")

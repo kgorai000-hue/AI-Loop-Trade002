@@ -65,6 +65,7 @@ class MLSignalAgent:
         if strength < 0.1:
             return None
 
+        predicted_return = (score - 0.5) * 0.02
         return TradeSignal(
             symbol=symbol,
             side=side,
@@ -72,6 +73,8 @@ class MLSignalAgent:
             strength=strength,
             mode=SignalMode.MOMENTUM,
             strategy=StrategyKind.TREND_FOLLOWING,
+            predicted_return=predicted_return,
+            confidence=confidence,
             reason=(
                 f"ML {report.model_type} prob={score:.3f} IC={report.mean_ic:.3f} "
                 f"IR={report.mean_ir:.2f} viable={report.viable}"

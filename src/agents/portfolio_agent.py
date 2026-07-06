@@ -117,6 +117,8 @@ class PortfolioAgent:
             strength=result.strength,
             mode=SignalMode.MEAN_REVERSION,
             strategy=StrategyKind.GRID_DRY_RUN,
+            predicted_return=result.strength * 0.005,
+            confidence=result.strength * 0.5,
             reason=result.reason,
         )
 

@@ -60,5 +60,7 @@ class TrendStrategyAgent:
             strength=result.strength,
             mode=SignalMode.MOMENTUM,
             strategy=StrategyKind.TREND_FOLLOWING,
+            predicted_return=result.strength * 0.01,
+            confidence=result.strength,
             reason=result.reason,
         )
