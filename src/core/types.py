@@ -1,0 +1,124 @@
+from __future__ import annotations
+
+from dataclasses import dataclass
+from enum import Enum
+
+
+class MarketType(str, Enum):
+    CFD_INDEX = "cfd_index"
+    COMMODITY = "commodity"
+    FOREX = "forex"
+
+
+class SignalSide(str, Enum):
+    BUY = "buy"
+    SELL = "sell"
+    FLAT = "flat"
+
+
+class RiskDecisionType(str, Enum):
+    APPROVE = "approve"
+    REDUCE = "reduce"
+    REJECT = "reject"
+
+
+class PipelineStage(str, Enum):
+    RESEARCH = "research"
+    REGIME = "regime"
+    SIGNAL = "signal"
+    RISK = "risk"
+    EXECUTION = "execution"
+    MONITOR = "monitor"
+    POSITION = "position"
+
+
+class MarketRegime(str, Enum):
+    BULL = "bull"
+    SIDEWAYS = "sideways"
+    CRISIS = "crisis"
+
+
+class SignalMode(str, Enum):
+    MOMENTUM = "momentum"
+    MEAN_REVERSION = "mean_reversion"
+    NONE = "none"
+
+
+@dataclass
+class TradeSignal:
+    symbol: str
+    side: SignalSide
+    timeframe: str
+    strength: float
+    reason: str
+    mode: SignalMode = SignalMode.NONE
+
+
+@dataclass
+class RiskDecision:
+    decision: RiskDecisionType
+    approved_lots: float
+    reason: str
+
+
+@dataclass
+class ExecutionPlan:
+    symbol: str
+    side: SignalSide
+    lots: float
+    order_type: str
+    estimated_cost_jpy: float
+    dry_run: bool
+    reason: str
+
+
+@dataclass
+class MonitorReport:
+    symbol: str
+    status: str
+    message: str
+
+
+@dataclass
+class PositionAction:
+    symbol: str
+    action: str
+    reason: str
+
+
+@dataclass
+class SymbolStatsReport:
+    symbol: str
+    timeframe: str
+    bars: int
+    cumulative_log_return: float
+    annualized_return: float
+    daily_volatility: float
+    annualized_volatility: float
+    autocorr_lag1: float
+    autocorr_lag5: float
+    skewness: float
+    excess_kurtosis: float
+    price_stationary: bool
+    return_stationary: bool
+    vol_autocorr: float
+    regime: MarketRegime
+    tail_warning: str
+    rsi: float | None = None
+    macd_diff: float | None = None
+    macd_histogram: float | None = None
+    bb_position: float | None = None
+    atr: float | None = None
+    atr_pct: float | None = None
+    macd_divergence: str | None = None
+    rsi_divergence: str | None = None
+
+
+@dataclass
+class RegimeAssessment:
+    symbol: str
+    regime: MarketRegime
+    annualized_volatility: float
+    recent_return: float
+    recommended_mode: SignalMode
+    reason: str

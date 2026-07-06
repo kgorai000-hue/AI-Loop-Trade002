@@ -1,0 +1,108 @@
+from __future__ import annotations
+
+import argparse
+import logging
+import sys
+from pathlib import Path
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
+
+from src.agents.pipeline import TradingPipeline
+from src.core.config import load_config
+from src.core.mt5_connector import MT5Connector
+from src.data.store import OHLCVStore
+
+
+def setup_logging(level: str) -> None:
+    logging.basicConfig(
+        level=getattr(logging, level.upper(), logging.INFO),
+        format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
+    )
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(
+        description="Run strategy lifecycle pipeline in dry-run mode (Lesson 02-03)"
+    )
+    parser.add_argument("--symbol", action="append", help="Limit pipeline to specific symbols")
+    args = parser.parse_args()
+
+    config = load_config()
+    setup_logging(config.log_level)
+
+    if not config.trading.dry_run:
+        print("ERROR: trading.dry_run must be true for this script")
+        return 1
+
+    connector = MT5Connector(config)
+    store = OHLCVStore(config.storage.path)
+    pipeline = TradingPipeline(config, connector, store)
+
+    try:
+        connector.connect()
+
+        print("\n=== Trading Pipeline (Dry Run) ===")
+        print(f"  profile         : {config.trading.profile}")
+        analysis_tf = config.stats.analysis_timeframe
+        signal_tf = config.stats.signal_timeframe
+        print(f"  stats TF        : {analysis_tf} | signal TF: {signal_tf}")
+        print(f"  dry_run         : {config.trading.dry_run}")
+
+        result = pipeline.run(symbols=args.symbol)
+
+        if result.market_regime:
+            mr = result.market_regime
+            print(f"\n=== Market Regime ({mr.symbol}) ===")
+            print(f"  regime          : {mr.regime.value}")
+            print(f"  ann vol         : {mr.annualized_volatility:.2%}")
+            print(f"  recommended     : {mr.recommended_mode.value}")
+            print(f"  reason          : {mr.reason}")
+
+        print(f"\n=== Research Summary ({len(result.research_reports)}) ===")
+        for report in result.research_reports[:5]:
+            rsi = f"{report.rsi:.1f}" if report.rsi is not None else "n/a"
+            print(
+                f"  {report.symbol:12} vol={report.annualized_volatility:6.2%} "
+                f"RSI={rsi:>5} regime={report.regime.value} "
+                f"div={report.macd_divergence or '-'}"
+            )
+        if len(result.research_reports) > 5:
+            print(f"  ... and {len(result.research_reports) - 5} more")
+
+        print(f"\n=== Signals ({len(result.signals)}) ===")
+        for signal in result.signals:
+            print(
+                f"  {signal.symbol:12} {signal.side.value:4} {signal.mode.value:15} "
+                f"strength={signal.strength:.3f} | {signal.reason}"
+            )
+
+        print(f"\n=== Risk Decisions ({len(result.risk_decisions)}) ===")
+        for risk in result.risk_decisions:
+            print(f"  {risk.decision.value:7} lots={risk.approved_lots:.2f} | {risk.reason}")
+
+        print(f"\n=== Execution Plans ({len(result.execution_plans)}) ===")
+        for plan in result.execution_plans:
+            print(
+                f"  {plan.symbol:12} {plan.side.value:4} {plan.lots:.2f} lots "
+                f"{plan.order_type:5} cost={plan.estimated_cost_jpy:,.2f} JPY"
+            )
+
+        print(f"\n=== Position Actions ({len(result.position_actions)}) ===")
+        if result.position_actions:
+            for action in result.position_actions:
+                print(f"  {action.symbol:12} {action.action:18} | {action.reason}")
+        else:
+            print("  (no open positions or no exit triggers)")
+
+        return 0
+    except Exception as exc:  # noqa: BLE001
+        print(f"ERROR: {exc}")
+        return 1
+    finally:
+        connector.disconnect()
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

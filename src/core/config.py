@@ -12,6 +12,12 @@ CONFIG_DIR = PROJECT_ROOT / "config"
 DEFAULT_SETTINGS_PATH = CONFIG_DIR / "settings.yaml"
 LOCAL_SETTINGS_PATH = CONFIG_DIR / "settings.local.yaml"
 
+TRADING_PROFILES: dict[str, dict[str, int | str]] = {
+    "low": {"trades_per_day": 2, "primary_timeframe": "D1"},
+    "medium": {"trades_per_day": 8, "primary_timeframe": "H1"},
+    "high": {"trades_per_day": 20, "primary_timeframe": "M15"},
+}
+
 
 @dataclass
 class MT5Config:
@@ -29,15 +35,77 @@ class DataStorageConfig:
 
 
 @dataclass
+class TradingConfig:
+    profile: str
+    trades_per_day: int
+    trading_days_per_year: int
+    default_lots: float
+    primary_timeframe: str
+    dry_run: bool
+
+
+@dataclass
+class CostConfig:
+    slippage_rate: float
+    market_impact_Y: float
+    use_spread_when_slippage_unknown: bool
+
+
+@dataclass
+class RiskConfig:
+    max_total_exposure_pct: float
+    max_single_position_pct: float
+    stop_loss_pct: float
+    take_profit_pct: float
+    trailing_stop_pct: float
+    use_atr_stops: bool
+
+
+@dataclass
+class StatsConfig:
+    analysis_timeframe: str
+    signal_timeframe: str
+    min_bars: int
+    vol_window: int
+    regime_vol_crisis: float
+    regime_vol_bull_max: float
+    autocorr_lags: list[int]
+    momentum_autocorr_threshold: float
+    mean_reversion_autocorr_threshold: float
+
+
+@dataclass
+class IndicatorsConfig:
+    macd_fast: int
+    macd_slow: int
+    macd_signal: int
+    macd_histogram_double: bool
+    rsi_period: int
+    bb_period: int
+    bb_std: float
+    atr_period: int
+    atr_stop_multiplier: float
+    divergence_lookback: int
+    signal_score_threshold: float
+    risk_free_rate: float
+
+
+@dataclass
 class AppConfig:
     broker_name: str
     account_type: str
     mt5: MT5Config
     symbols: list[str]
+    symbol_groups: dict[str, list[str]]
     default_timeframe: str
     history_bars: int
     timeframes: list[str]
     storage: DataStorageConfig
+    trading: TradingConfig
+    costs: CostConfig
+    risk: RiskConfig
+    stats: StatsConfig
+    indicators: IndicatorsConfig
     log_level: str
     log_file: str
     raw: dict[str, Any] = field(default_factory=dict, repr=False)
@@ -73,6 +141,38 @@ def _flatten_symbols(symbols_cfg: dict[str, Any] | list[str]) -> list[str]:
     return ordered
 
 
+def _symbol_groups(symbols_cfg: dict[str, Any] | list[str]) -> dict[str, list[str]]:
+    if isinstance(symbols_cfg, list):
+        return {"all": symbols_cfg}
+    return {
+        "indices": list(symbols_cfg.get("indices", [])),
+        "commodities": list(symbols_cfg.get("commodities", [])),
+        "forex": list(symbols_cfg.get("forex", [])),
+    }
+
+
+def _resolve_trading_config(trading_cfg: dict[str, Any]) -> TradingConfig:
+    profile = str(trading_cfg.get("profile", "medium"))
+    profile_defaults = TRADING_PROFILES.get(profile, TRADING_PROFILES["medium"])
+
+    trades_override = trading_cfg.get("trades_per_day")
+    trades_per_day = int(trades_override) if trades_override is not None else int(profile_defaults["trades_per_day"])
+
+    timeframe_override = trading_cfg.get("primary_timeframe")
+    primary_timeframe = (
+        str(timeframe_override) if timeframe_override else str(profile_defaults["primary_timeframe"])
+    )
+
+    return TradingConfig(
+        profile=profile,
+        trades_per_day=trades_per_day,
+        trading_days_per_year=int(trading_cfg.get("trading_days_per_year", 252)),
+        default_lots=float(trading_cfg.get("default_lots", 0.1)),
+        primary_timeframe=primary_timeframe,
+        dry_run=bool(trading_cfg.get("dry_run", True)),
+    )
+
+
 def load_config(
     settings_path: Path | None = None,
     local_settings_path: Path | None = None,
@@ -92,6 +192,12 @@ def load_config(
     data_cfg = config_data.get("data", {})
     storage_cfg = data_cfg.get("storage", {})
     logging_cfg = config_data.get("logging", {})
+    trading_cfg = config_data.get("trading", {})
+    costs_cfg = config_data.get("costs", {})
+    risk_cfg = config_data.get("risk", {})
+    stats_cfg = config_data.get("stats", {})
+    indicators_cfg = config_data.get("indicators", {})
+    symbols_cfg = config_data.get("symbols", {})
 
     default_timeframe = str(data_cfg.get("default_timeframe", "H1"))
     timeframes = data_cfg.get("timeframes") or [default_timeframe]
@@ -106,13 +212,57 @@ def load_config(
             server=mt5_cfg.get("server"),
             timeout_ms=int(mt5_cfg.get("timeout_ms", 60000)),
         ),
-        symbols=_flatten_symbols(config_data.get("symbols", {})),
+        symbols=_flatten_symbols(symbols_cfg),
+        symbol_groups=_symbol_groups(symbols_cfg),
         default_timeframe=default_timeframe,
         history_bars=int(data_cfg.get("history_bars", 500)),
         timeframes=[str(tf) for tf in timeframes],
         storage=DataStorageConfig(
             type=str(storage_cfg.get("type", "sqlite")),
             path=str(storage_cfg.get("path", "data/mt5_loop.db")),
+        ),
+        trading=_resolve_trading_config(trading_cfg),
+        costs=CostConfig(
+            slippage_rate=float(costs_cfg.get("slippage_rate", 0.0003)),
+            market_impact_Y=float(costs_cfg.get("market_impact_Y", 0.5)),
+            use_spread_when_slippage_unknown=bool(
+                costs_cfg.get("use_spread_when_slippage_unknown", True)
+            ),
+        ),
+        risk=RiskConfig(
+            max_total_exposure_pct=float(risk_cfg.get("max_total_exposure_pct", 60.0)),
+            max_single_position_pct=float(risk_cfg.get("max_single_position_pct", 10.0)),
+            stop_loss_pct=float(risk_cfg.get("stop_loss_pct", 2.0)),
+            take_profit_pct=float(risk_cfg.get("take_profit_pct", 5.0)),
+            trailing_stop_pct=float(risk_cfg.get("trailing_stop_pct", 3.0)),
+            use_atr_stops=bool(risk_cfg.get("use_atr_stops", True)),
+        ),
+        stats=StatsConfig(
+            analysis_timeframe=str(stats_cfg.get("analysis_timeframe", "D1")),
+            signal_timeframe=str(stats_cfg.get("signal_timeframe", "H1")),
+            min_bars=int(stats_cfg.get("min_bars", 60)),
+            vol_window=int(stats_cfg.get("vol_window", 20)),
+            regime_vol_crisis=float(stats_cfg.get("regime_vol_crisis", 0.40)),
+            regime_vol_bull_max=float(stats_cfg.get("regime_vol_bull_max", 0.20)),
+            autocorr_lags=[int(x) for x in stats_cfg.get("autocorr_lags", [1, 5])],
+            momentum_autocorr_threshold=float(stats_cfg.get("momentum_autocorr_threshold", 0.05)),
+            mean_reversion_autocorr_threshold=float(
+                stats_cfg.get("mean_reversion_autocorr_threshold", -0.05)
+            ),
+        ),
+        indicators=IndicatorsConfig(
+            macd_fast=int(indicators_cfg.get("macd_fast", 12)),
+            macd_slow=int(indicators_cfg.get("macd_slow", 26)),
+            macd_signal=int(indicators_cfg.get("macd_signal", 9)),
+            macd_histogram_double=bool(indicators_cfg.get("macd_histogram_double", False)),
+            rsi_period=int(indicators_cfg.get("rsi_period", 14)),
+            bb_period=int(indicators_cfg.get("bb_period", 20)),
+            bb_std=float(indicators_cfg.get("bb_std", 2.0)),
+            atr_period=int(indicators_cfg.get("atr_period", 14)),
+            atr_stop_multiplier=float(indicators_cfg.get("atr_stop_multiplier", 2.0)),
+            divergence_lookback=int(indicators_cfg.get("divergence_lookback", 30)),
+            signal_score_threshold=float(indicators_cfg.get("signal_score_threshold", 0.15)),
+            risk_free_rate=float(indicators_cfg.get("risk_free_rate", 0.04)),
         ),
         log_level=str(logging_cfg.get("level", "INFO")),
         log_file=str(logging_cfg.get("file", "logs/mt5_loop.log")),

@@ -158,3 +158,22 @@ class OHLCVStore:
                 }
             )
         return summary
+
+    def get_recent_bars(
+        self,
+        symbol: str,
+        timeframe: str,
+        count: int,
+    ) -> list[dict[str, Any]]:
+        with self._connect() as conn:
+            rows = conn.execute(
+                """
+                SELECT time, open, high, low, close, tick_volume, spread, real_volume
+                FROM ohlcv
+                WHERE symbol = ? AND timeframe = ?
+                ORDER BY time DESC
+                LIMIT ?
+                """,
+                (symbol, timeframe, count),
+            ).fetchall()
+        return [dict(row) for row in reversed(rows)]

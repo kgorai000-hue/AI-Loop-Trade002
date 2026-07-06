@@ -1,0 +1,115 @@
+from __future__ import annotations
+
+import logging
+from dataclasses import dataclass, field
+
+from src.agents.execution_agent import ExecutionAgent
+from src.agents.monitor_agent import MonitorAgent
+from src.agents.position_agent import PositionAgent
+from src.agents.regime_agent import RegimeAgent
+from src.agents.research_agent import ResearchAgent
+from src.agents.risk_agent import RiskAgent
+from src.agents.signal_agent import SignalAgent
+from src.core.config import AppConfig
+from src.core.mt5_connector import MT5Connector
+from src.core.types import (
+    ExecutionPlan,
+    MonitorReport,
+    PositionAction,
+    RegimeAssessment,
+    RiskDecision,
+    SymbolStatsReport,
+    TradeSignal,
+)
+from src.data.store import OHLCVStore
+from src.execution.cost_model import CostModel
+from src.market.symbol_info import fetch_market_symbol_info
+from src.stats.returns import log_returns
+from src.stats.risk import volatility
+
+logger = logging.getLogger(__name__)
+
+
+@dataclass
+class PipelineResult:
+    research_reports: list[SymbolStatsReport] = field(default_factory=list)
+    market_regime: RegimeAssessment | None = None
+    regime_map: dict[str, RegimeAssessment] = field(default_factory=dict)
+    signals: list[TradeSignal] = field(default_factory=list)
+    risk_decisions: list[RiskDecision] = field(default_factory=list)
+    execution_plans: list[ExecutionPlan] = field(default_factory=list)
+    monitor_reports: list[MonitorReport] = field(default_factory=list)
+    position_actions: list[PositionAction] = field(default_factory=list)
+
+
+class TradingPipeline:
+    """Lesson 02-03 lifecycle with Research + Regime routing."""
+
+    def __init__(
+        self,
+        config: AppConfig,
+        connector: MT5Connector,
+        store: OHLCVStore,
+    ) -> None:
+        self.config = config
+        self.connector = connector
+        self.store = store
+        self.cost_model = CostModel(config)
+        self.research_agent = ResearchAgent(config, store)
+        self.regime_agent = RegimeAgent(config, store)
+        self.signal_agent = SignalAgent(config, store)
+        self.risk_agent = RiskAgent(config, connector, store)
+        self.execution_agent = ExecutionAgent(config, connector, self.cost_model)
+        self.monitor_agent = MonitorAgent(config)
+        self.position_agent = PositionAgent(config, connector, store)
+
+    def run(self, symbols: list[str] | None = None) -> PipelineResult:
+        symbols = symbols or self.config.symbols
+        result = PipelineResult()
+
+        result.research_reports = self.research_agent.analyze_all(symbols)
+        logger.info("ResearchAgent: %d report(s)", len(result.research_reports))
+
+        result.market_regime = self.regime_agent.assess_market_proxy()
+        if result.market_regime:
+            logger.info(
+                "RegimeAgent market proxy %s: %s (%s)",
+                result.market_regime.symbol,
+                result.market_regime.regime.value,
+                result.market_regime.recommended_mode.value,
+            )
+
+        for symbol in symbols:
+            assessment = self.regime_agent.assess(symbol)
+            if assessment is not None:
+                result.regime_map[symbol] = assessment
+
+        result.signals = self.signal_agent.scan(symbols, result.regime_map)
+        logger.info("SignalAgent: %d signal(s)", len(result.signals))
+
+        for signal in result.signals:
+            risk = self.risk_agent.review(signal, self.config.trading.default_lots)
+            result.risk_decisions.append(risk)
+            if risk.approved_lots <= 0:
+                logger.info("RiskAgent rejected %s: %s", signal.symbol, risk.reason)
+                continue
+
+            symbol_info = fetch_market_symbol_info(self.connector, self.config, signal.symbol)
+            bars = self.store.get_recent_bars(
+                signal.symbol,
+                self.config.stats.analysis_timeframe,
+                self.config.stats.min_bars,
+            )
+            closes = [float(b["close"]) for b in bars]
+            rets = log_returns(closes)
+            daily_vol = volatility(rets, annualize=False) if len(rets) else 0.02
+
+            plan = self.execution_agent.plan(signal, risk, symbol_info, daily_vol)
+            executed = self.execution_agent.execute(plan)
+            result.execution_plans.append(executed)
+
+            monitor = self.monitor_agent.review(executed)
+            result.monitor_reports.append(monitor)
+
+        result.position_actions = self.position_agent.review_positions()
+        return result

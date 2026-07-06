@@ -3,8 +3,6 @@ broker:
   account_type: demo
 
 mt5:
-  # VPS上のMT5ターミナルパス（未指定なら自動検出）
-  # Windows例: "C:/Program Files/PxPro MetaTrader 5/terminal64.exe"
   path: null
   timeout_ms: 60000
 
@@ -36,6 +34,58 @@ data:
     type: sqlite
     path: data/mt5_loop.db
 
+# Lesson 02: 取引頻度プロファイル（low / medium / high）
+# trades_per_day を指定すればプロファイル値を上書き可能
+trading:
+  profile: medium
+  trades_per_day: null
+  trading_days_per_year: 252
+  default_lots: 0.1
+  primary_timeframe: H1
+  dry_run: true
+
+costs:
+  slippage_rate: 0.0003
+  market_impact_Y: 0.5
+  use_spread_when_slippage_unknown: true
+
+risk:
+  max_total_exposure_pct: 60.0
+  max_single_position_pct: 10.0
+  stop_loss_pct: 2.0
+  take_profit_pct: 5.0
+  trailing_stop_pct: 3.0
+  use_atr_stops: true
+
 logging:
   level: INFO
   file: logs/mt5_loop.log
+
+# Lesson 03: 統計分析設定
+stats:
+  analysis_timeframe: D1
+  signal_timeframe: H1
+  min_bars: 60
+  vol_window: 20
+  regime_vol_crisis: 0.40
+  regime_vol_bull_max: 0.20
+  autocorr_lags:
+    - 1
+    - 5
+  momentum_autocorr_threshold: 0.05
+  mean_reversion_autocorr_threshold: -0.05
+
+# Lesson 04: テクニカル指標（特徴量エンジニアリング）
+indicators:
+  macd_fast: 12
+  macd_slow: 26
+  macd_signal: 9
+  macd_histogram_double: false
+  rsi_period: 14
+  bb_period: 20
+  bb_std: 2.0
+  atr_period: 14
+  atr_stop_multiplier: 2.0
+  divergence_lookback: 30
+  signal_score_threshold: 0.15
+  risk_free_rate: 0.04

@@ -1,0 +1,114 @@
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+import numpy as np
+
+from src.stats.returns import annualize_return, log_returns
+
+
+@dataclass
+class PerformanceReport:
+    total_return: float
+    annualized_return: float
+    sharpe_ratio: float
+    sortino_ratio: float
+    max_drawdown: float
+    calmar_ratio: float
+    trades: int
+    win_rate: float
+
+
+def max_drawdown(equity_curve: np.ndarray) -> float:
+    if len(equity_curve) == 0:
+        return 0.0
+    peaks = np.maximum.accumulate(equity_curve)
+    drawdowns = (equity_curve - peaks) / peaks
+    return float(abs(np.min(drawdowns)))
+
+
+def sharpe_ratio(
+    returns: np.ndarray,
+    risk_free_rate: float = 0.04,
+    periods_per_year: int = 252,
+) -> float:
+    if len(returns) < 2 or np.std(returns, ddof=1) == 0:
+        return 0.0
+    excess = returns - risk_free_rate / periods_per_year
+    return float(np.sqrt(periods_per_year) * np.mean(excess) / np.std(excess, ddof=1))
+
+
+def sortino_ratio(
+    returns: np.ndarray,
+    risk_free_rate: float = 0.04,
+    periods_per_year: int = 252,
+) -> float:
+    if len(returns) < 2:
+        return 0.0
+    excess = returns - risk_free_rate / periods_per_year
+    downside = returns[returns < 0]
+    if len(downside) == 0:
+        return float("inf") if np.mean(excess) > 0 else 0.0
+    downside_std = np.std(downside, ddof=1)
+    if downside_std == 0:
+        return 0.0
+    return float(np.sqrt(periods_per_year) * np.mean(excess) / downside_std)
+
+
+def calmar_ratio(annualized_return: float, max_dd: float) -> float:
+    if max_dd == 0:
+        return 0.0
+    return annualized_return / max_dd
+
+
+def evaluate_returns(
+    returns: np.ndarray,
+    risk_free_rate: float = 0.04,
+    periods_per_year: int = 252,
+) -> PerformanceReport:
+    if len(returns) == 0:
+        return PerformanceReport(0, 0, 0, 0, 0, 0, 0, 0)
+
+    equity = np.cumprod(1.0 + returns)
+    total_return = float(equity[-1] - 1.0)
+    ann_return = annualize_return(total_return, len(returns), periods_per_year)
+    mdd = max_drawdown(equity)
+    trades = int(np.sum(returns != 0))
+    wins = int(np.sum(returns > 0))
+    win_rate = wins / trades if trades else 0.0
+
+    return PerformanceReport(
+        total_return=total_return,
+        annualized_return=ann_return,
+        sharpe_ratio=sharpe_ratio(returns, risk_free_rate, periods_per_year),
+        sortino_ratio=sortino_ratio(returns, risk_free_rate, periods_per_year),
+        max_drawdown=mdd,
+        calmar_ratio=calmar_ratio(ann_return, mdd),
+        trades=trades,
+        win_rate=win_rate,
+    )
+
+
+def backtest_scores(
+    closes: np.ndarray,
+    scores: np.ndarray,
+    threshold: float = 0.15,
+) -> np.ndarray:
+    """Simple backtest: long when score > threshold, short when score < -threshold."""
+    returns = log_returns(closes)
+    if len(returns) == 0 or len(scores) != len(closes):
+        return np.array([])
+
+    strategy_returns = np.zeros(len(returns))
+    positions = np.zeros(len(closes))
+
+    for idx in range(1, len(closes)):
+        if scores[idx - 1] > threshold:
+            positions[idx] = 1.0
+        elif scores[idx - 1] < -threshold:
+            positions[idx] = -1.0
+        else:
+            positions[idx] = positions[idx - 1]
+        strategy_returns[idx - 1] = positions[idx] * returns[idx - 1]
+
+    return strategy_returns
