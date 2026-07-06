@@ -229,6 +229,34 @@ execution:
   slippage_threshold_pct: 0.05
   latency_warn_ms: 500
 
+# Lesson 20: production operations (monitoring, alerts, checklists, deployment)
+ops:
+  enabled: true
+  heartbeat_timeout_seconds: 30
+  network_latency_warn_ms: 200
+  cpu_warn_pct: 80
+  memory_critical_pct: 90
+  disk_free_warn_gb: 10
+  data_disconnect_seconds: 60
+  api_success_warn_pct: 95
+  agent_latency_warn_ms: 5000
+  task_queue_warn_count: 100
+  daily_drawdown_warn_pct: 3.0
+  weekly_drawdown_critical_pct: 5.0
+  abnormal_trade_position_pct: 10.0
+  trade_frequency_deviation_x: 3.0
+  alert_suppress_seconds: 300
+  quiet_hours_enabled: true
+  quiet_hours_start: 22
+  quiet_hours_end: 7
+  structured_log_dir: logs/structured
+  model_registry_path: data/model_registry.sqlite
+  enforce_market_hours: false
+  allow_trading_in_dry_run: true
+  canary_initial_weight: 0.05
+  rollback_max_error_rate: 0.05
+  rollback_min_sharpe: 0.5
+
 # Lesson 11: マルチエージェント協調（MetaAgent、仲裁、並列分析）
 multi_agent:
   enabled: true

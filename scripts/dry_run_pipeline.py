@@ -263,6 +263,24 @@ def main() -> int:
             for warning in er.warnings[:3]:
                 print(f"  warning           : {warning}")
 
+        if result.ops_report:
+            op = result.ops_report
+            print(f"\n=== Production Operations (Lesson 20) ===")
+            print(f"  session phase     : {op.session_phase}")
+            print(f"  trading allowed   : {op.trading_allowed}")
+            print(f"  healthy           : {op.healthy}")
+            print(f"  critical alerts   : {op.critical_count}")
+            unhealthy = [m for m in op.metrics if not m.healthy]
+            print(f"  metric breaches   : {len(unhealthy)}")
+            for item in op.checklist[:5]:
+                flag = "OK" if item.passed else "FAIL"
+                print(f"  [{flag}] {item.phase:12} {item.name:20} | {item.detail}")
+            for alert in op.alerts[:3]:
+                if not alert.suppressed:
+                    print(f"  alert             : [{alert.severity.value}] {alert.title}")
+            for warning in op.warnings[:3]:
+                print(f"  warning           : {warning}")
+
         return 0
     except Exception as exc:  # noqa: BLE001
         print(f"ERROR: {exc}")

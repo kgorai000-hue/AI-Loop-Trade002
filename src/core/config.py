@@ -202,6 +202,35 @@ class ExecutionConfig:
 
 
 @dataclass
+class OpsConfig:
+    enabled: bool
+    heartbeat_timeout_seconds: float
+    network_latency_warn_ms: float
+    cpu_warn_pct: float
+    memory_critical_pct: float
+    disk_free_warn_gb: float
+    data_disconnect_seconds: float
+    api_success_warn_pct: float
+    agent_latency_warn_ms: float
+    task_queue_warn_count: int
+    daily_drawdown_warn_pct: float
+    weekly_drawdown_critical_pct: float
+    abnormal_trade_position_pct: float
+    trade_frequency_deviation_x: float
+    alert_suppress_seconds: float
+    quiet_hours_enabled: bool
+    quiet_hours_start: int
+    quiet_hours_end: int
+    structured_log_dir: str
+    model_registry_path: str
+    enforce_market_hours: bool
+    allow_trading_in_dry_run: bool
+    canary_initial_weight: float
+    rollback_max_error_rate: float
+    rollback_min_sharpe: float
+
+
+@dataclass
 class MultiAgentConfig:
     enabled: bool
     evolution_stage: int
@@ -389,6 +418,7 @@ class AppConfig:
     trading: TradingConfig
     costs: CostConfig
     risk: RiskConfig
+    ops: OpsConfig
     stats: StatsConfig
     indicators: IndicatorsConfig
     strategies: StrategiesConfig
@@ -493,6 +523,7 @@ def load_config(
     hedging_cfg = config_data.get("hedging", {})
     decision_cfg = config_data.get("decision", {})
     execution_cfg = config_data.get("execution", {})
+    ops_cfg = config_data.get("ops", {})
     multi_agent_cfg = config_data.get("multi_agent", {})
     regime_cfg = config_data.get("regime", {})
     resilience_cfg = config_data.get("resilience", {})
@@ -788,6 +819,33 @@ def load_config(
             ),
             audit_enabled=bool(risk_cfg.get("audit_enabled", True)),
             safe_mode_on_failure=bool(risk_cfg.get("safe_mode_on_failure", True)),
+        ),
+        ops=OpsConfig(
+            enabled=bool(ops_cfg.get("enabled", True)),
+            heartbeat_timeout_seconds=float(ops_cfg.get("heartbeat_timeout_seconds", 30.0)),
+            network_latency_warn_ms=float(ops_cfg.get("network_latency_warn_ms", 200.0)),
+            cpu_warn_pct=float(ops_cfg.get("cpu_warn_pct", 80.0)),
+            memory_critical_pct=float(ops_cfg.get("memory_critical_pct", 90.0)),
+            disk_free_warn_gb=float(ops_cfg.get("disk_free_warn_gb", 10.0)),
+            data_disconnect_seconds=float(ops_cfg.get("data_disconnect_seconds", 60.0)),
+            api_success_warn_pct=float(ops_cfg.get("api_success_warn_pct", 95.0)),
+            agent_latency_warn_ms=float(ops_cfg.get("agent_latency_warn_ms", 5000.0)),
+            task_queue_warn_count=int(ops_cfg.get("task_queue_warn_count", 100)),
+            daily_drawdown_warn_pct=float(ops_cfg.get("daily_drawdown_warn_pct", 3.0)),
+            weekly_drawdown_critical_pct=float(ops_cfg.get("weekly_drawdown_critical_pct", 5.0)),
+            abnormal_trade_position_pct=float(ops_cfg.get("abnormal_trade_position_pct", 10.0)),
+            trade_frequency_deviation_x=float(ops_cfg.get("trade_frequency_deviation_x", 3.0)),
+            alert_suppress_seconds=float(ops_cfg.get("alert_suppress_seconds", 300.0)),
+            quiet_hours_enabled=bool(ops_cfg.get("quiet_hours_enabled", True)),
+            quiet_hours_start=int(ops_cfg.get("quiet_hours_start", 22)),
+            quiet_hours_end=int(ops_cfg.get("quiet_hours_end", 7)),
+            structured_log_dir=str(ops_cfg.get("structured_log_dir", "logs/structured")),
+            model_registry_path=str(ops_cfg.get("model_registry_path", "data/model_registry.sqlite")),
+            enforce_market_hours=bool(ops_cfg.get("enforce_market_hours", False)),
+            allow_trading_in_dry_run=bool(ops_cfg.get("allow_trading_in_dry_run", True)),
+            canary_initial_weight=float(ops_cfg.get("canary_initial_weight", 0.05)),
+            rollback_max_error_rate=float(ops_cfg.get("rollback_max_error_rate", 0.05)),
+            rollback_min_sharpe=float(ops_cfg.get("rollback_min_sharpe", 0.5)),
         ),
         stats=StatsConfig(
             analysis_timeframe=str(stats_cfg.get("analysis_timeframe", "D1")),

@@ -111,6 +111,19 @@ def standard_agent_registry() -> list[AgentSpec]:
         ),
         AgentSpec(
             role=AgentRole.MONITOR,
+            name="OperationsAgent",
+            responsibilities=[
+                "4-layer health monitoring",
+                "structured logging and alerts",
+                "pre/post market checklists",
+                "disaster recovery and state reconciliation",
+                "canary deployment and auto rollback",
+            ],
+            not_responsible=["signal generation", "order execution"],
+            metric="system uptime, alert response time",
+        ),
+        AgentSpec(
+            role=AgentRole.MONITOR,
             name="MonitorAgent",
             responsibilities=[
                 "execution quality monitoring",

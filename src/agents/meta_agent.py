@@ -14,6 +14,7 @@ from src.agents.hedging_agent import HedgeReport, HedgingAgent
 from src.agents.llm_research_agent import LLMResearchAgent
 from src.agents.monitor_agent import MonitorAgent
 from src.agents.evolution_agent import EvolutionAgent
+from src.agents.operations_agent import OperationsAgent
 from src.agents.portfolio_construction_agent import PortfolioConstructionAgent
 from src.agents.portfolio_agent import PortfolioAgent
 from src.agents.position_agent import PositionAgent
@@ -44,6 +45,7 @@ from src.core.types import (
 )
 from src.llm_research.types import LLMResearchReport
 from src.online.types import EvolutionReport
+from src.ops.types import OpsReport
 from src.portfolio.types import PortfolioReport
 from src.risk.types import RiskControlReport
 from src.data.store import OHLCVStore
@@ -81,6 +83,7 @@ class PipelineResult:
     evolution_report: EvolutionReport | None = None
     cost_report: CostPipelineReport | None = None
     execution_report: ExecutionPipelineReport | None = None
+    ops_report: OpsReport | None = None
 
 
 class MetaAgent:
@@ -113,6 +116,7 @@ class MetaAgent:
         self.position_agent = PositionAgent(config, connector, store)
         self.hedging_agent = HedgingAgent(config, connector, store)
         self.llm_research_agent = LLMResearchAgent(config)
+        self.operations_agent = OperationsAgent(config, connector, store)
 
         self._failures: dict[str, int] = {}
         self._circuit_open: set[str] = set()
@@ -408,6 +412,19 @@ class MetaAgent:
             bus_events=self.bus.event_count,
             arbitration_results=arbitration_notes,
         )
+
+        result.ops_report = self._safe_call(
+            "OperationsAgent",
+            lambda: self.operations_agent.assess(result, result.multi_agent_report),
+            default=None,
+        )
+        if result.ops_report and not result.ops_report.trading_allowed:
+            logger.warning(
+                "OperationsAgent: trading not allowed (phase=%s, critical=%d)",
+                result.ops_report.session_phase,
+                result.ops_report.critical_count,
+            )
+
         return result
 
     def _parallel_analysis(
