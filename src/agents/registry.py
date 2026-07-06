@@ -100,14 +100,23 @@ def standard_agent_registry() -> list[AgentSpec]:
         AgentSpec(
             role=AgentRole.EXECUTION,
             name="ExecutionAgent",
-            responsibilities=["order planning", "cost estimation", "execution"],
+            responsibilities=[
+                "order routing and child-order splitting",
+                "conservative execution simulation",
+                "bid/ask execution (not close-price fantasy)",
+                "execution telemetry logging",
+            ],
             not_responsible=["signals", "risk limits"],
-            metric="slippage, fill rate",
+            metric="slippage, fill rate, latency",
         ),
         AgentSpec(
             role=AgentRole.MONITOR,
             name="MonitorAgent",
-            responsibilities=["execution quality monitoring"],
+            responsibilities=[
+                "execution quality monitoring",
+                "slippage/latency/partial-fill alerts",
+                "closed-loop telemetry review",
+            ],
             not_responsible=["signal generation"],
             metric="anomaly detection rate",
         ),

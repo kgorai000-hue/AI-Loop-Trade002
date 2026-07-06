@@ -109,9 +109,12 @@ def main() -> int:
 
         print(f"\n=== Execution Plans ({len(result.execution_plans)}) ===")
         for plan in result.execution_plans:
+            fill_price = plan.average_fill_price if plan.average_fill_price else 0.0
             print(
                 f"  {plan.symbol:12} {plan.side.value:4} {plan.lots:.2f} lots "
-                f"{plan.order_type:5} cost={plan.estimated_cost_jpy:,.2f} JPY"
+                f"{plan.order_type:5} {plan.algo:10} status={plan.status:8} "
+                f"fill={plan.fill_ratio:.0%} slip={plan.slippage_pct:.3f}% "
+                f"latency={plan.latency_ms:.0f}ms @ {fill_price:.5f}"
             )
 
         print(f"\n=== Position Actions ({len(result.position_actions)}) ===")
@@ -247,6 +250,17 @@ def main() -> int:
                     f"tradable={assessment.tradable} fill={assessment.fill_probability:.0%}"
                 )
             for warning in cr.warnings[:3]:
+                print(f"  warning           : {warning}")
+
+        if result.execution_report:
+            er = result.execution_report
+            print(f"\n=== Execution System / Telemetry (Lesson 19) ===")
+            print(f"  logged records    : {len(er.records)}")
+            print(f"  avg slippage      : {er.avg_slippage_pct:.4f}%")
+            print(f"  avg fill ratio    : {er.avg_fill_ratio:.0%}")
+            print(f"  avg latency       : {er.avg_latency_ms:.0f} ms")
+            print(f"  partial fills     : {er.partial_fill_count}")
+            for warning in er.warnings[:3]:
                 print(f"  warning           : {warning}")
 
         return 0

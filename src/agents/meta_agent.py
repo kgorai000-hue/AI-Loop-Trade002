@@ -48,6 +48,7 @@ from src.portfolio.types import PortfolioReport
 from src.risk.types import RiskControlReport
 from src.data.store import OHLCVStore
 from src.execution.costs.types import CostPipelineReport
+from src.execution.execution_types import ExecutionPipelineReport
 from src.execution.cost_model import CostModel
 from src.execution.exceptions import ExecutionError
 from src.market.symbol_info import fetch_market_symbol_info
@@ -79,6 +80,7 @@ class PipelineResult:
     portfolio_report: PortfolioReport | None = None
     evolution_report: EvolutionReport | None = None
     cost_report: CostPipelineReport | None = None
+    execution_report: ExecutionPipelineReport | None = None
 
 
 class MetaAgent:
@@ -357,7 +359,11 @@ class MetaAgent:
 
             plan = self.execution_agent.plan(signal, risk, symbol_info, daily_vol)
             try:
-                executed = self.execution_agent.execute(plan)
+                executed = self.execution_agent.execute(
+                    plan,
+                    symbol_info=symbol_info,
+                    daily_volatility=daily_vol,
+                )
             except ExecutionError as exc:
                 logger.error("ExecutionAgent failed for %s: %s", signal.symbol, exc)
                 executed = plan
@@ -366,6 +372,13 @@ class MetaAgent:
 
             monitor = self.monitor_agent.review(executed)
             result.monitor_reports.append(monitor)
+
+        if self.config.execution.enabled and self.config.execution.log_executions:
+            result.execution_report = self._safe_call(
+                "ExecutionAgent",
+                lambda: self.execution_agent.summarize_telemetry(),
+                default=None,
+            )
 
         result.position_actions = self._safe_call(
             "PositionAgent",

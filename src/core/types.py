@@ -192,6 +192,17 @@ class ExecutionPlan:
     estimated_cost_jpy: float
     dry_run: bool
     reason: str
+    expected_price: float | None = None
+    average_fill_price: float | None = None
+    filled_lots: float = 0.0
+    latency_ms: float = 0.0
+    slippage_pct: float = 0.0
+    fill_ratio: float = 0.0
+    child_orders: int = 1
+    execution_record_id: str | None = None
+    status: str = "planned"
+    algo: str = "single"
+    canonical_symbol: str | None = None
 
 
 @dataclass

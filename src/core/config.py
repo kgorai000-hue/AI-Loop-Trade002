@@ -186,6 +186,19 @@ class ExecutionConfig:
     max_retries: int
     retry_backoff_seconds: float
     circuit_breaker_threshold: int
+    enabled: bool
+    simulator_mode: str
+    latency_ms: float
+    partial_fill_enabled: bool
+    max_child_orders: int
+    child_order_adv_fraction: float
+    quote_max_age_seconds: float
+    log_executions: bool
+    telemetry_db_path: str
+    slippage_conservative_multiplier: float
+    use_bid_ask_not_close: bool
+    slippage_threshold_pct: float
+    latency_warn_ms: float
 
 
 @dataclass
@@ -602,6 +615,21 @@ def load_config(
             max_retries=int(execution_cfg.get("max_retries", 3)),
             retry_backoff_seconds=float(execution_cfg.get("retry_backoff_seconds", 1.0)),
             circuit_breaker_threshold=int(execution_cfg.get("circuit_breaker_threshold", 5)),
+            enabled=bool(execution_cfg.get("enabled", True)),
+            simulator_mode=str(execution_cfg.get("simulator_mode", "conservative")),
+            latency_ms=float(execution_cfg.get("latency_ms", 200.0)),
+            partial_fill_enabled=bool(execution_cfg.get("partial_fill_enabled", True)),
+            max_child_orders=int(execution_cfg.get("max_child_orders", 5)),
+            child_order_adv_fraction=float(execution_cfg.get("child_order_adv_fraction", 0.01)),
+            quote_max_age_seconds=float(execution_cfg.get("quote_max_age_seconds", 30.0)),
+            log_executions=bool(execution_cfg.get("log_executions", True)),
+            telemetry_db_path=str(execution_cfg.get("telemetry_db_path", "data/execution_telemetry.sqlite")),
+            slippage_conservative_multiplier=float(
+                execution_cfg.get("slippage_conservative_multiplier", 1.5)
+            ),
+            use_bid_ask_not_close=bool(execution_cfg.get("use_bid_ask_not_close", True)),
+            slippage_threshold_pct=float(execution_cfg.get("slippage_threshold_pct", 0.05)),
+            latency_warn_ms=float(execution_cfg.get("latency_warn_ms", 500.0)),
         ),
         multi_agent=MultiAgentConfig(
             enabled=bool(multi_agent_cfg.get("enabled", True)),

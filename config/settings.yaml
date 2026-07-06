@@ -214,6 +214,20 @@ execution:
   max_retries: 3
   retry_backoff_seconds: 1.0
   circuit_breaker_threshold: 5
+  # Lesson 19: execution system (simulator -> live telemetry -> calibration)
+  enabled: true
+  simulator_mode: conservative       # conservative | optimistic
+  latency_ms: 200
+  partial_fill_enabled: true
+  max_child_orders: 5
+  child_order_adv_fraction: 0.01
+  quote_max_age_seconds: 30
+  log_executions: true
+  telemetry_db_path: data/execution_telemetry.sqlite
+  slippage_conservative_multiplier: 1.5
+  use_bid_ask_not_close: true
+  slippage_threshold_pct: 0.05
+  latency_warn_ms: 500
 
 # Lesson 11: マルチエージェント協調（MetaAgent、仲裁、並列分析）
 multi_agent:
