@@ -135,3 +135,22 @@ strategies:
     zscore_exit: 0.5
     lookback: 20
   # Martingale は実装しない（Lesson 5.4 警告のみ）
+
+# Lesson 07: バックテスト検証（Look-Ahead 防止、Walk-Forward、Monte Carlo）
+backtest:
+  train_window: 200
+  test_window: 50
+  walk_forward_step: 25
+  min_walk_forward_rounds: 3
+  monte_carlo_simulations: 1000
+  cost_perturbation_pct: 0.20
+  oos_train_ratio: 0.70
+  oos_val_ratio: 0.15
+  min_oos_ratio: 0.50
+  live_decay_factor: 0.5
+  hidden_cost_pct: 0.05
+  param_sensitivity_pct: 0.20
+  param_sensitivity_max_return_change: 0.30
+  strategies_tested: 3
+  min_mc_prob_positive: 0.50
+  round_trip_cost_pct: null

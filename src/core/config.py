@@ -144,6 +144,26 @@ class StrategiesConfig:
 
 
 @dataclass
+class BacktestConfig:
+    train_window: int
+    test_window: int
+    walk_forward_step: int
+    min_walk_forward_rounds: int
+    monte_carlo_simulations: int
+    cost_perturbation_pct: float
+    oos_train_ratio: float
+    oos_val_ratio: float
+    min_oos_ratio: float
+    live_decay_factor: float
+    hidden_cost_pct: float
+    param_sensitivity_pct: float
+    param_sensitivity_max_return_change: float
+    strategies_tested: int
+    min_mc_prob_positive: float
+    round_trip_cost_pct: float | None
+
+
+@dataclass
 class AppConfig:
     broker_name: str
     account_type: str
@@ -155,6 +175,7 @@ class AppConfig:
     timeframes: list[str]
     storage: DataStorageConfig
     data: DataConfig
+    backtest: BacktestConfig
     trading: TradingConfig
     costs: CostConfig
     risk: RiskConfig
@@ -258,6 +279,7 @@ def load_config(
     mr_cfg = strategies_cfg.get("mean_reversion", {})
     grid_cfg = strategies_cfg.get("grid", {})
     pair_cfg = strategies_cfg.get("pairs_trading", {})
+    backtest_cfg = config_data.get("backtest", {})
 
     default_timeframe = str(data_cfg.get("default_timeframe", "H1"))
     timeframes = data_cfg.get("timeframes") or [default_timeframe]
@@ -308,6 +330,30 @@ def load_config(
             path=str(storage_cfg.get("path", "data/mt5_loop.db")),
         ),
         data=data_config,
+        backtest=BacktestConfig(
+            train_window=int(backtest_cfg.get("train_window", 200)),
+            test_window=int(backtest_cfg.get("test_window", 50)),
+            walk_forward_step=int(backtest_cfg.get("walk_forward_step", 25)),
+            min_walk_forward_rounds=int(backtest_cfg.get("min_walk_forward_rounds", 3)),
+            monte_carlo_simulations=int(backtest_cfg.get("monte_carlo_simulations", 1000)),
+            cost_perturbation_pct=float(backtest_cfg.get("cost_perturbation_pct", 0.20)),
+            oos_train_ratio=float(backtest_cfg.get("oos_train_ratio", 0.70)),
+            oos_val_ratio=float(backtest_cfg.get("oos_val_ratio", 0.15)),
+            min_oos_ratio=float(backtest_cfg.get("min_oos_ratio", 0.50)),
+            live_decay_factor=float(backtest_cfg.get("live_decay_factor", 0.5)),
+            hidden_cost_pct=float(backtest_cfg.get("hidden_cost_pct", 0.05)),
+            param_sensitivity_pct=float(backtest_cfg.get("param_sensitivity_pct", 0.20)),
+            param_sensitivity_max_return_change=float(
+                backtest_cfg.get("param_sensitivity_max_return_change", 0.30)
+            ),
+            strategies_tested=int(backtest_cfg.get("strategies_tested", 3)),
+            min_mc_prob_positive=float(backtest_cfg.get("min_mc_prob_positive", 0.50)),
+            round_trip_cost_pct=(
+                float(backtest_cfg["round_trip_cost_pct"])
+                if backtest_cfg.get("round_trip_cost_pct") is not None
+                else None
+            ),
+        ),
         trading=_resolve_trading_config(trading_cfg),
         costs=CostConfig(
             slippage_rate=float(costs_cfg.get("slippage_rate", 0.0003)),
