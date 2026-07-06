@@ -162,6 +162,16 @@ class ExecutionConfig:
 
 
 @dataclass
+class MultiAgentConfig:
+    enabled: bool
+    evolution_stage: int
+    arbitration_mode: str
+    parallel_analysis: bool
+    agent_timeout_seconds: float
+    circuit_breaker_threshold: int
+
+
+@dataclass
 class MLConfig:
     enabled: bool
     model_type: str
@@ -234,6 +244,7 @@ class AppConfig:
     hedging: HedgingConfig
     decision: DecisionConfig
     execution: ExecutionConfig
+    multi_agent: MultiAgentConfig
     ml: MLConfig
     trading: TradingConfig
     costs: CostConfig
@@ -342,6 +353,7 @@ def load_config(
     hedging_cfg = config_data.get("hedging", {})
     decision_cfg = config_data.get("decision", {})
     execution_cfg = config_data.get("execution", {})
+    multi_agent_cfg = config_data.get("multi_agent", {})
     ml_cfg = config_data.get("ml", {})
 
     default_timeframe = str(data_cfg.get("default_timeframe", "H1"))
@@ -448,6 +460,14 @@ def load_config(
             max_retries=int(execution_cfg.get("max_retries", 3)),
             retry_backoff_seconds=float(execution_cfg.get("retry_backoff_seconds", 1.0)),
             circuit_breaker_threshold=int(execution_cfg.get("circuit_breaker_threshold", 5)),
+        ),
+        multi_agent=MultiAgentConfig(
+            enabled=bool(multi_agent_cfg.get("enabled", True)),
+            evolution_stage=int(multi_agent_cfg.get("evolution_stage", 5)),
+            arbitration_mode=str(multi_agent_cfg.get("arbitration_mode", "veto")),
+            parallel_analysis=bool(multi_agent_cfg.get("parallel_analysis", True)),
+            agent_timeout_seconds=float(multi_agent_cfg.get("agent_timeout_seconds", 30)),
+            circuit_breaker_threshold=int(multi_agent_cfg.get("circuit_breaker_threshold", 3)),
         ),
         ml=MLConfig(
             enabled=bool(ml_cfg.get("enabled", False)),

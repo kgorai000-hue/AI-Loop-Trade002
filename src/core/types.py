@@ -23,14 +23,44 @@ class RiskDecisionType(str, Enum):
 
 
 class PipelineStage(str, Enum):
+    META = "meta"
+    DATA = "data"
     RESEARCH = "research"
     REGIME = "regime"
     SIGNAL = "signal"
+    DECISION = "decision"
     RISK = "risk"
     EXECUTION = "execution"
     MONITOR = "monitor"
     POSITION = "position"
     HEDGING = "hedging"
+
+
+class ArbitrationMode(str, Enum):
+    HIERARCHY = "hierarchy"
+    VOTING = "voting"
+    VETO = "veto"
+
+
+class AgentRole(str, Enum):
+    META = "meta"
+    DATA = "data"
+    RESEARCH = "research"
+    REGIME = "regime"
+    SIGNAL = "signal"
+    DECISION = "decision"
+    RISK = "risk"
+    EXECUTION = "execution"
+    MONITOR = "monitor"
+    POSITION = "position"
+    HEDGING = "hedging"
+
+
+class MessagePattern(str, Enum):
+    REQUEST_RESPONSE = "request_response"
+    PUB_SUB = "pub_sub"
+    QUEUE = "queue"
+    SHARED_STATE = "shared_state"
 
 
 class MarketRegime(str, Enum):
@@ -75,6 +105,54 @@ class AgentState:
     free_margin: float
     current_exposure_pct: float
     open_position_lots: dict[str, float]
+
+
+@dataclass
+class AgentSpec:
+    role: AgentRole
+    name: str
+    responsibilities: list[str]
+    not_responsible: list[str]
+    metric: str
+
+
+@dataclass
+class AgentVote:
+    agent: str
+    vote: int
+    reason: str
+
+
+@dataclass
+class ArbitrationResult:
+    symbol: str
+    approved: bool
+    net_score: int
+    votes: list[AgentVote]
+    selected_signal: TradeSignal | None = None
+    reason: str = ""
+
+
+@dataclass
+class AgentHealth:
+    agent: str
+    healthy: bool
+    failures: int
+    circuit_open: bool
+    elapsed_ms: float = 0.0
+    last_error: str | None = None
+
+
+@dataclass
+class MultiAgentReport:
+    evolution_stage: int
+    arbitration_mode: str
+    parallel_analysis: bool
+    agent_health: list[AgentHealth]
+    parallel_elapsed_ms: float
+    serial_estimate_ms: float
+    bus_events: int
+    arbitration_results: list[ArbitrationResult]
 
 
 @dataclass

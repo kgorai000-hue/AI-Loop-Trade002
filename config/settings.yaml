@@ -185,6 +185,15 @@ execution:
   retry_backoff_seconds: 1.0
   circuit_breaker_threshold: 5
 
+# Lesson 11: マルチエージェント協調（MetaAgent、仲裁、並列分析）
+multi_agent:
+  enabled: true
+  evolution_stage: 5
+  arbitration_mode: veto
+  parallel_analysis: true
+  agent_timeout_seconds: 30
+  circuit_breaker_threshold: 3
+
 # Lesson 09: 教師あり学習（IC/IR 評価、パイプライン統合は ml.enabled で制御）
 ml:
   enabled: false

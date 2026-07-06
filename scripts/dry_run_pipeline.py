@@ -134,6 +134,26 @@ def main() -> int:
             for note in hr.notes[:3]:
                 print(f"  note              : {note}")
 
+        if result.multi_agent_report:
+            mr = result.multi_agent_report
+            print(f"\n=== Multi-Agent (Lesson 11) ===")
+            print(f"  evolution stage   : {mr.evolution_stage}")
+            print(f"  arbitration       : {mr.arbitration_mode}")
+            print(f"  parallel analysis : {mr.parallel_analysis}")
+            print(f"  elapsed           : {mr.parallel_elapsed_ms:.0f} ms (serial est. {mr.serial_estimate_ms:.0f} ms)")
+            print(f"  bus events        : {mr.bus_events}")
+            if mr.arbitration_results:
+                print(f"  arbitration notes : {len(mr.arbitration_results)}")
+                for note in mr.arbitration_results[:3]:
+                    print(f"    {note.symbol}: {note.reason}")
+            unhealthy = [h for h in mr.agent_health if not h.healthy or h.circuit_open]
+            if unhealthy:
+                print("  agent health issues:")
+                for h in unhealthy:
+                    print(f"    {h.agent}: circuit={h.circuit_open} err={h.last_error}")
+            else:
+                print("  agent health      : all agents healthy")
+
         return 0
     except Exception as exc:  # noqa: BLE001
         print(f"ERROR: {exc}")
