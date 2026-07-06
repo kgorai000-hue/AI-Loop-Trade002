@@ -228,6 +228,22 @@ resilience:
   min_regime_duration_days: 5
   oscillation_lookback: 6
 
+# Lesson 14: LLM 研究レイヤー（センチメント・監査ログ・レポートのみ、実行パスには入らない）
+llm_research:
+  enabled: false
+  provider: mock
+  model: gpt-4o-mini
+  temperature: 0.0
+  news_path: data/news
+  news_file: sample_news.json
+  keyword_filter: true
+  max_news_per_run: 20
+  audit_enabled: true
+  generate_strategy_report: true
+  use_as_feature: false
+  sentiment_nudge_strength: 0.05
+  min_confidence: 0.5
+
 # Lesson 09: 教師あり学習（IC/IR 評価、パイプライン統合は ml.enabled で制御）
 ml:
   enabled: false

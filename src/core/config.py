@@ -208,6 +208,24 @@ class ResilienceConfig:
 
 
 @dataclass
+class LLMResearchConfig:
+    enabled: bool
+    provider: str
+    model: str
+    temperature: float
+    openai_api_key: str | None
+    news_path: str
+    news_file: str
+    keyword_filter: bool
+    max_news_per_run: int
+    audit_enabled: bool
+    generate_strategy_report: bool
+    use_as_feature: bool
+    sentiment_nudge_strength: float
+    min_confidence: float
+
+
+@dataclass
 class MLConfig:
     enabled: bool
     model_type: str
@@ -283,6 +301,7 @@ class AppConfig:
     multi_agent: MultiAgentConfig
     regime: RegimeConfig
     resilience: ResilienceConfig
+    llm_research: LLMResearchConfig
     ml: MLConfig
     trading: TradingConfig
     costs: CostConfig
@@ -394,6 +413,7 @@ def load_config(
     multi_agent_cfg = config_data.get("multi_agent", {})
     regime_cfg = config_data.get("regime", {})
     resilience_cfg = config_data.get("resilience", {})
+    llm_cfg = config_data.get("llm_research", {})
     ml_cfg = config_data.get("ml", {})
 
     default_timeframe = str(data_cfg.get("default_timeframe", "H1"))
@@ -540,6 +560,22 @@ def load_config(
             max_switches_per_week=float(resilience_cfg.get("max_switches_per_week", 3.0)),
             min_regime_duration_days=float(resilience_cfg.get("min_regime_duration_days", 5.0)),
             oscillation_lookback=int(resilience_cfg.get("oscillation_lookback", 6)),
+        ),
+        llm_research=LLMResearchConfig(
+            enabled=bool(llm_cfg.get("enabled", False)),
+            provider=str(llm_cfg.get("provider", "mock")),
+            model=str(llm_cfg.get("model", "gpt-4o-mini")),
+            temperature=float(llm_cfg.get("temperature", 0.0)),
+            openai_api_key=llm_cfg.get("openai_api_key"),
+            news_path=str(llm_cfg.get("news_path", "data/news")),
+            news_file=str(llm_cfg.get("news_file", "sample_news.json")),
+            keyword_filter=bool(llm_cfg.get("keyword_filter", True)),
+            max_news_per_run=int(llm_cfg.get("max_news_per_run", 20)),
+            audit_enabled=bool(llm_cfg.get("audit_enabled", True)),
+            generate_strategy_report=bool(llm_cfg.get("generate_strategy_report", True)),
+            use_as_feature=bool(llm_cfg.get("use_as_feature", False)),
+            sentiment_nudge_strength=float(llm_cfg.get("sentiment_nudge_strength", 0.05)),
+            min_confidence=float(llm_cfg.get("min_confidence", 0.5)),
         ),
         ml=MLConfig(
             enabled=bool(ml_cfg.get("enabled", False)),

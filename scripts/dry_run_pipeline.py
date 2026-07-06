@@ -167,6 +167,21 @@ def main() -> int:
                 for warning in rr.warnings[:3]:
                     print(f"  warning           : {warning}")
 
+        if result.llm_research_report:
+            lr = result.llm_research_report
+            print(f"\n=== LLM Research (Lesson 14) ===")
+            print(f"  provider          : {lr.provider}")
+            print(f"  news filtered     : {lr.filtered_news_count}")
+            print(f"  analyzed          : {lr.analyzed_count} (skipped {lr.skipped_count})")
+            print(f"  audit records     : {len(lr.audit_ids)}")
+            for feat in lr.sentiment_features[:5]:
+                print(
+                    f"  {feat.symbol}: sentiment={feat.sentiment_score:+.2f} "
+                    f"events={feat.event_count} conf={feat.confidence:.2f}"
+                )
+            if lr.strategy_report:
+                print(f"  strategy report   : {len(lr.strategy_report.splitlines())} lines")
+
         return 0
     except Exception as exc:  # noqa: BLE001
         print(f"ERROR: {exc}")

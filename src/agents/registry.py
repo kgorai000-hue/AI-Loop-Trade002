@@ -83,6 +83,13 @@ def standard_agent_registry() -> list[AgentSpec]:
             not_responsible=["primary signal generation"],
             metric="net beta vs target",
         ),
+        AgentSpec(
+            role=AgentRole.RESEARCH,
+            name="LLMResearchAgent",
+            responsibilities=["news sentiment", "strategy diagnostics", "audit logging"],
+            not_responsible=["trade signals", "execution", "risk override"],
+            metric="sentiment coverage, audit completeness",
+        ),
     ]
 
 

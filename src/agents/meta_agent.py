@@ -10,6 +10,7 @@ from src.agents.arbitration import resolve_signal_conflicts, vote_on_proposal
 from src.agents.decision_agent import DecisionAgent
 from src.agents.execution_agent import ExecutionAgent
 from src.agents.hedging_agent import HedgeReport, HedgingAgent
+from src.agents.llm_research_agent import LLMResearchAgent
 from src.agents.monitor_agent import MonitorAgent
 from src.agents.portfolio_agent import PortfolioAgent
 from src.agents.position_agent import PositionAgent
@@ -38,6 +39,7 @@ from src.core.types import (
     SymbolStatsReport,
     TradeSignal,
 )
+from src.llm_research.types import LLMResearchReport
 from src.data.store import OHLCVStore
 from src.execution.cost_model import CostModel
 from src.execution.exceptions import ExecutionError
@@ -65,6 +67,7 @@ class PipelineResult:
     hedge_report: HedgeReport | None = None
     multi_agent_report: MultiAgentReport | None = None
     resilience_report: ResilienceReport | None = None
+    llm_research_report: LLMResearchReport | None = None
 
 
 class MetaAgent:
@@ -93,6 +96,7 @@ class MetaAgent:
         self.monitor_agent = MonitorAgent(config)
         self.position_agent = PositionAgent(config, connector, store)
         self.hedging_agent = HedgingAgent(config, connector, store)
+        self.llm_research_agent = LLMResearchAgent(config)
 
         self._failures: dict[str, int] = {}
         self._circuit_open: set[str] = set()
@@ -136,9 +140,30 @@ class MetaAgent:
                 market_regime.reason,
             )
 
+        result.llm_research_report = self._safe_call(
+            "LLMResearchAgent",
+            lambda: self.llm_research_agent.analyze(symbols, result.research_reports),
+            default=None,
+        )
+        if result.llm_research_report and result.llm_research_report.analyzed_count:
+            logger.info(
+                "LLMResearchAgent: %d/%d news analyzed, %d feature(s), provider=%s",
+                result.llm_research_report.analyzed_count,
+                result.llm_research_report.filtered_news_count,
+                len(result.llm_research_report.sentiment_features),
+                result.llm_research_report.provider,
+            )
+
+        sentiment_map: dict[str, float] | None = None
+        if self.config.llm_research.use_as_feature and result.llm_research_report:
+            sentiment_map = {
+                feat.symbol: feat.sentiment_score
+                for feat in result.llm_research_report.sentiment_features
+            }
+
         raw_signals = self._safe_call(
             "PortfolioAgent",
-            lambda: self.portfolio_agent.scan(symbols, regime_map),
+            lambda: self.portfolio_agent.scan(symbols, regime_map, sentiment_map),
             default=[],
         )
         result.raw_signals = raw_signals or []

@@ -35,6 +35,7 @@ class PortfolioAgent:
         self,
         symbols: list[str] | None = None,
         regime_map: dict[str, RegimeAssessment] | None = None,
+        sentiment_map: dict[str, float] | None = None,
     ) -> list[TradeSignal]:
         symbols = symbols or self.config.symbols
         regime_map = regime_map or {}
@@ -76,6 +77,9 @@ class PortfolioAgent:
         for sig in pair_signals:
             if not self._duplicate(signals, sig):
                 signals.append(sig)
+
+        if sentiment_map and self.config.llm_research.use_as_feature:
+            signals = [self._apply_sentiment_nudge(sig, sentiment_map) for sig in signals]
 
         return signals
 
@@ -132,6 +136,34 @@ class PortfolioAgent:
             if sig.symbol == candidate.symbol and sig.side == candidate.side:
                 return True
         return False
+
+    def _apply_sentiment_nudge(
+        self,
+        signal: TradeSignal,
+        sentiment_map: dict[str, float],
+    ) -> TradeSignal:
+        score = sentiment_map.get(signal.symbol)
+        if score is None:
+            return signal
+
+        cfg = self.config.llm_research
+        nudge = score * cfg.sentiment_nudge_strength
+        if signal.side.value == "sell":
+            nudge = -nudge
+
+        new_strength = max(0.0, min(1.0, signal.strength + nudge))
+        return TradeSignal(
+            symbol=signal.symbol,
+            side=signal.side,
+            timeframe=signal.timeframe,
+            strength=round(new_strength, 4),
+            reason=f"{signal.reason} | sentiment nudge {score:+.2f}",
+            mode=signal.mode,
+            strategy=signal.strategy,
+            predicted_return=signal.predicted_return,
+            confidence=signal.confidence,
+            requested_lots=signal.requested_lots,
+        )
 
     @staticmethod
     def _apply_regime_weight(
