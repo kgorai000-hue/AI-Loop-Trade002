@@ -35,6 +35,34 @@ class DataStorageConfig:
 
 
 @dataclass
+class DataFetchConfig:
+    max_retries: int = 5
+    backoff_base: float = 2.0
+    min_completeness_ratio: float = 0.9
+
+
+@dataclass
+class DataQualityConfig:
+    price_jump_threshold: float = 0.20
+    missing_rate_warn_pct: float = 5.0
+    gap_multiplier: float = 1.5
+    freshness_warn_seconds: int = 3600
+    anomaly_rate_warn_pct: float = 0.1
+    api_error_rate_warn_pct: float = 5.0
+
+
+@dataclass
+class DataConfig:
+    default_timeframe: str
+    history_bars: int
+    timeframes: list[str]
+    storage: DataStorageConfig
+    fetch: DataFetchConfig
+    quality: DataQualityConfig
+    source: str = "mt5"
+
+
+@dataclass
 class TradingConfig:
     profile: str
     trades_per_day: int
@@ -126,6 +154,7 @@ class AppConfig:
     history_bars: int
     timeframes: list[str]
     storage: DataStorageConfig
+    data: DataConfig
     trading: TradingConfig
     costs: CostConfig
     risk: RiskConfig
@@ -232,6 +261,32 @@ def load_config(
 
     default_timeframe = str(data_cfg.get("default_timeframe", "H1"))
     timeframes = data_cfg.get("timeframes") or [default_timeframe]
+    fetch_cfg = data_cfg.get("fetch", {})
+    quality_cfg = data_cfg.get("quality", {})
+
+    data_config = DataConfig(
+        default_timeframe=default_timeframe,
+        history_bars=int(data_cfg.get("history_bars", 500)),
+        timeframes=[str(tf) for tf in timeframes],
+        storage=DataStorageConfig(
+            type=str(storage_cfg.get("type", "sqlite")),
+            path=str(storage_cfg.get("path", "data/mt5_loop.db")),
+        ),
+        fetch=DataFetchConfig(
+            max_retries=int(fetch_cfg.get("max_retries", 5)),
+            backoff_base=float(fetch_cfg.get("backoff_base", 2.0)),
+            min_completeness_ratio=float(fetch_cfg.get("min_completeness_ratio", 0.9)),
+        ),
+        quality=DataQualityConfig(
+            price_jump_threshold=float(quality_cfg.get("price_jump_threshold", 0.20)),
+            missing_rate_warn_pct=float(quality_cfg.get("missing_rate_warn_pct", 5.0)),
+            gap_multiplier=float(quality_cfg.get("gap_multiplier", 1.5)),
+            freshness_warn_seconds=int(quality_cfg.get("freshness_warn_seconds", 3600)),
+            anomaly_rate_warn_pct=float(quality_cfg.get("anomaly_rate_warn_pct", 0.1)),
+            api_error_rate_warn_pct=float(quality_cfg.get("api_error_rate_warn_pct", 5.0)),
+        ),
+        source=str(data_cfg.get("source", "mt5")),
+    )
 
     return AppConfig(
         broker_name=broker_cfg.get("name", "unknown"),
@@ -252,6 +307,7 @@ def load_config(
             type=str(storage_cfg.get("type", "sqlite")),
             path=str(storage_cfg.get("path", "data/mt5_loop.db")),
         ),
+        data=data_config,
         trading=_resolve_trading_config(trading_cfg),
         costs=CostConfig(
             slippage_rate=float(costs_cfg.get("slippage_rate", 0.0003)),

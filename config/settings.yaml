@@ -33,6 +33,19 @@ data:
   storage:
     type: sqlite
     path: data/mt5_loop.db
+  # Lesson 06: MT5 のみを唯一のデータソースとして使用（外部 API は使わない）
+  source: mt5
+  fetch:
+    max_retries: 5
+    backoff_base: 2.0
+    min_completeness_ratio: 0.9
+  quality:
+    price_jump_threshold: 0.20
+    missing_rate_warn_pct: 5.0
+    gap_multiplier: 1.5
+    freshness_warn_seconds: 3600
+    anomaly_rate_warn_pct: 0.1
+    api_error_rate_warn_pct: 5.0
 
 # Lesson 02: 取引頻度プロファイル（low / medium / high）
 # trades_per_day を指定すればプロファイル値を上書き可能

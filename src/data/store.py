@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import sqlite3
+import time
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
@@ -21,6 +22,8 @@ class BarRecord:
     tick_volume: int
     spread: int
     real_volume: int
+    source: str = "mt5"
+    ingested_at: int | None = None
 
 
 class OHLCVStore:
@@ -61,8 +64,17 @@ class OHLCVStore:
                 ON ohlcv(symbol, timeframe, time)
                 """
             )
+            self._migrate_schema(conn)
+
+    def _migrate_schema(self, conn: sqlite3.Connection) -> None:
+        columns = {row[1] for row in conn.execute("PRAGMA table_info(ohlcv)").fetchall()}
+        if "source" not in columns:
+            conn.execute("ALTER TABLE ohlcv ADD COLUMN source TEXT NOT NULL DEFAULT 'mt5'")
+        if "ingested_at" not in columns:
+            conn.execute("ALTER TABLE ohlcv ADD COLUMN ingested_at INTEGER")
 
     def upsert_bars(self, bars: Iterable[BarRecord]) -> int:
+        now = int(time.time())
         rows = [
             (
                 bar.symbol,
@@ -75,6 +87,8 @@ class OHLCVStore:
                 bar.tick_volume,
                 bar.spread,
                 bar.real_volume,
+                bar.source,
+                bar.ingested_at if bar.ingested_at is not None else now,
             )
             for bar in bars
         ]
@@ -86,8 +100,8 @@ class OHLCVStore:
                 """
                 INSERT INTO ohlcv (
                     symbol, timeframe, time, open, high, low, close,
-                    tick_volume, spread, real_volume
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    tick_volume, spread, real_volume, source, ingested_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(symbol, timeframe, time) DO UPDATE SET
                     open=excluded.open,
                     high=excluded.high,
@@ -95,7 +109,9 @@ class OHLCVStore:
                     close=excluded.close,
                     tick_volume=excluded.tick_volume,
                     spread=excluded.spread,
-                    real_volume=excluded.real_volume
+                    real_volume=excluded.real_volume,
+                    source=excluded.source,
+                    ingested_at=excluded.ingested_at
                 """,
                 rows,
             )
@@ -139,7 +155,8 @@ class OHLCVStore:
                     timeframe,
                     COUNT(*) AS bars,
                     MIN(time) AS first_time,
-                    MAX(time) AS last_time
+                    MAX(time) AS last_time,
+                    MAX(ingested_at) AS last_ingested_at
                 FROM ohlcv
                 GROUP BY symbol, timeframe
                 ORDER BY symbol, timeframe
@@ -155,6 +172,11 @@ class OHLCVStore:
                     "bars": row["bars"],
                     "first_time": datetime.fromtimestamp(row["first_time"], tz=timezone.utc),
                     "last_time": datetime.fromtimestamp(row["last_time"], tz=timezone.utc),
+                    "last_ingested_at": (
+                        datetime.fromtimestamp(row["last_ingested_at"], tz=timezone.utc)
+                        if row["last_ingested_at"]
+                        else None
+                    ),
                 }
             )
         return summary
@@ -168,7 +190,8 @@ class OHLCVStore:
         with self._connect() as conn:
             rows = conn.execute(
                 """
-                SELECT time, open, high, low, close, tick_volume, spread, real_volume
+                SELECT time, open, high, low, close, tick_volume, spread, real_volume,
+                       source, ingested_at
                 FROM ohlcv
                 WHERE symbol = ? AND timeframe = ?
                 ORDER BY time DESC
@@ -177,3 +200,17 @@ class OHLCVStore:
                 (symbol, timeframe, count),
             ).fetchall()
         return [dict(row) for row in reversed(rows)]
+
+    def get_all_bars(self, symbol: str, timeframe: str) -> list[dict[str, Any]]:
+        with self._connect() as conn:
+            rows = conn.execute(
+                """
+                SELECT time, open, high, low, close, tick_volume, spread, real_volume,
+                       source, ingested_at
+                FROM ohlcv
+                WHERE symbol = ? AND timeframe = ?
+                ORDER BY time ASC
+                """,
+                (symbol, timeframe),
+            ).fetchall()
+        return [dict(row) for row in rows]

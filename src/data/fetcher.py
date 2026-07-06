@@ -1,9 +1,10 @@
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timezone
 
 from src.core.mt5_connector import MT5Connector
+from src.data.quality import DataQualityReport
 from src.data.store import BarRecord
 
 
@@ -13,7 +14,20 @@ class FetchResult:
     timeframe: str
     fetched: int
     stored: int
+    rejected: int
     mode: str
+    quality: DataQualityReport | None = None
+    rejection_notes: list[str] = field(default_factory=list)
+
+
+@dataclass
+class SyncSummary:
+    results: list[FetchResult]
+    total_stored: int
+    total_rejected: int
+    errors: list[str]
+    run_id: int | None = None
+    quality_reports: list[DataQualityReport] = field(default_factory=list)
 
 
 def rates_to_bars(symbol: str, timeframe: str, rates) -> list[BarRecord]:
@@ -37,6 +51,8 @@ def rates_to_bars(symbol: str, timeframe: str, rates) -> list[BarRecord]:
 
 
 class OHLCVFetcher:
+    """Simple MT5 fetcher (used by RobustOHLCVFetcher internals)."""
+
     def __init__(self, connector: MT5Connector) -> None:
         self.connector = connector
 
@@ -53,7 +69,6 @@ class OHLCVFetcher:
             rates = self.connector.get_rates(resolved, timeframe, count)
             return rates_to_bars(resolved, timeframe, rates), "initial"
 
-        # 1本重複させて欠損や更新バーを拾う
         date_from = datetime.fromtimestamp(last_bar_time, tz=timezone.utc)
         rates = self.connector.get_rates_from(resolved, timeframe, date_from, count)
         bars = rates_to_bars(resolved, timeframe, rates)

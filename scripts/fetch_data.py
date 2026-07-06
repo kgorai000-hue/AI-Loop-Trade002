@@ -12,6 +12,7 @@ if str(PROJECT_ROOT) not in sys.path:
 from src.agents.data_agent import DataAgent
 from src.core.config import load_config
 from src.core.mt5_connector import MT5Connector
+from src.data.lineage import SyncRunStore
 from src.data.store import OHLCVStore
 
 
@@ -41,6 +42,7 @@ def main() -> int:
     history_bars = args.bars or config.history_bars
 
     store = OHLCVStore(config.storage.path)
+    lineage = SyncRunStore(config.storage.path)
     connector = MT5Connector(config)
     agent = DataAgent(config, connector, store)
 
@@ -48,6 +50,7 @@ def main() -> int:
         connector.connect()
 
         print_section("Fetch Start")
+        print(f"  source: {config.data.source} (MT5 only, Lesson 06)")
         print(f"  symbols: {len(symbols)}")
         print(f"  timeframes: {', '.join(timeframes)}")
         print(f"  bars: {history_bars}")
@@ -61,32 +64,55 @@ def main() -> int:
 
         print_section("Fetch Results")
         for result in summary.results:
+            valid = "OK" if result.quality and result.quality.is_valid else "WARN"
             print(
                 f"  {result.symbol:12} {result.timeframe:4} "
-                f"[{result.mode:11}] fetched={result.fetched:4d} stored={result.stored:4d}"
+                f"[{result.mode:11}] fetched={result.fetched:4d} "
+                f"stored={result.stored:4d} rejected={result.rejected:3d} [{valid}]"
             )
+            if result.quality and result.quality.anomalies:
+                for note in result.quality.anomalies[:2]:
+                    print(f"      ! {note}")
 
         if summary.errors:
             print_section("Errors")
             for error in summary.errors:
                 print(f"  {error}")
 
+        print_section("Quality Summary")
+        print(f"  sync run id     : {summary.run_id}")
+        print(f"  rows rejected   : {summary.total_rejected}")
+        warn_count = sum(1 for r in summary.quality_reports if not r.is_valid)
+        print(f"  series warnings : {warn_count}/{len(summary.quality_reports)}")
+
         print_section("Database Summary")
         for row in store.get_summary():
+            ingested = (
+                row["last_ingested_at"].strftime("%Y-%m-%d %H:%M")
+                if row["last_ingested_at"]
+                else "n/a"
+            )
             print(
                 f"  {row['symbol']:12} {row['timeframe']:4} "
                 f"bars={row['bars']:4d} "
                 f"{row['first_time'].strftime('%Y-%m-%d %H:%M')} -> "
-                f"{row['last_time'].strftime('%Y-%m-%d %H:%M')} UTC"
+                f"{row['last_time'].strftime('%Y-%m-%d %H:%M')} UTC "
+                f"(ingested {ingested} UTC)"
             )
 
         print_section("Total")
         print(f"  rows upserted this run: {summary.total_stored}")
         print(f"  total rows in database: {store.count_bars()}")
 
+        if summary.run_id:
+            runs = lineage.get_recent_runs(1)
+            if runs:
+                run = runs[0]
+                print(f"  lineage status  : {run['status']} (broker={run.get('broker_server', 'n/a')})")
+
         return 1 if summary.errors else 0
 
-    except Exception as exc:  # noqa: BLE001 - CLI should report failures clearly
+    except Exception as exc:  # noqa: BLE001
         print(f"ERROR: {exc}")
         return 1
     finally:
