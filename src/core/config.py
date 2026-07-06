@@ -172,6 +172,25 @@ class MultiAgentConfig:
 
 
 @dataclass
+class RegimeConfig:
+    method: str
+    crisis_vol_threshold: float
+    crisis_correlation_threshold: float
+    ranging_vol_max: float
+    trending_adx_min: float
+    trending_return_min: float
+    ranging_adx_max: float
+    confirm_days: int
+    switch_cost_pct: float
+    crisis_weight_amplify: float
+    transition_strategy: str
+    correlation_benchmark: str
+    correlation_lookback: int
+    gmm_min_samples: int
+    probability_threshold: float
+
+
+@dataclass
 class MLConfig:
     enabled: bool
     model_type: str
@@ -245,6 +264,7 @@ class AppConfig:
     decision: DecisionConfig
     execution: ExecutionConfig
     multi_agent: MultiAgentConfig
+    regime: RegimeConfig
     ml: MLConfig
     trading: TradingConfig
     costs: CostConfig
@@ -354,6 +374,7 @@ def load_config(
     decision_cfg = config_data.get("decision", {})
     execution_cfg = config_data.get("execution", {})
     multi_agent_cfg = config_data.get("multi_agent", {})
+    regime_cfg = config_data.get("regime", {})
     ml_cfg = config_data.get("ml", {})
 
     default_timeframe = str(data_cfg.get("default_timeframe", "H1"))
@@ -468,6 +489,23 @@ def load_config(
             parallel_analysis=bool(multi_agent_cfg.get("parallel_analysis", True)),
             agent_timeout_seconds=float(multi_agent_cfg.get("agent_timeout_seconds", 30)),
             circuit_breaker_threshold=int(multi_agent_cfg.get("circuit_breaker_threshold", 3)),
+        ),
+        regime=RegimeConfig(
+            method=str(regime_cfg.get("method", "rule_based")),
+            crisis_vol_threshold=float(regime_cfg.get("crisis_vol_threshold", 0.30)),
+            crisis_correlation_threshold=float(regime_cfg.get("crisis_correlation_threshold", 0.80)),
+            ranging_vol_max=float(regime_cfg.get("ranging_vol_max", 0.15)),
+            trending_adx_min=float(regime_cfg.get("trending_adx_min", 25.0)),
+            trending_return_min=float(regime_cfg.get("trending_return_min", 0.05)),
+            ranging_adx_max=float(regime_cfg.get("ranging_adx_max", 20.0)),
+            confirm_days=int(regime_cfg.get("confirm_days", 3)),
+            switch_cost_pct=float(regime_cfg.get("switch_cost_pct", 0.005)),
+            crisis_weight_amplify=float(regime_cfg.get("crisis_weight_amplify", 1.5)),
+            transition_strategy=str(regime_cfg.get("transition_strategy", "risk_first")),
+            correlation_benchmark=str(regime_cfg.get("correlation_benchmark", "#USSPX500")),
+            correlation_lookback=int(regime_cfg.get("correlation_lookback", 20)),
+            gmm_min_samples=int(regime_cfg.get("gmm_min_samples", 60)),
+            probability_threshold=float(regime_cfg.get("probability_threshold", 0.5)),
         ),
         ml=MLConfig(
             enabled=bool(ml_cfg.get("enabled", False)),

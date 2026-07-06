@@ -51,13 +51,17 @@ class PortfolioAgent:
             if selected in (StrategyKind.TREND_FOLLOWING, StrategyKind.UNCERTAIN):
                 sig = self.trend_agent.generate(symbol, regime)
                 if sig is not None:
-                    signals.append(sig)
+                    sig = self._apply_regime_weight(sig, regime, "trend")
+                    if sig.strength > 0.05:
+                        signals.append(sig)
 
             if selected in (StrategyKind.MEAN_REVERSION, StrategyKind.UNCERTAIN):
                 sig = self.mr_agent.generate(symbol, regime)
                 if sig is not None:
-                    if not self._duplicate(signals, sig):
-                        signals.append(sig)
+                    sig = self._apply_regime_weight(sig, regime, "mean_reversion")
+                    if sig.strength > 0.05:
+                        if not self._duplicate(signals, sig):
+                            signals.append(sig)
 
             grid_sig = self._grid_signal(symbol, regime)
             if grid_sig is not None:
@@ -128,3 +132,27 @@ class PortfolioAgent:
             if sig.symbol == candidate.symbol and sig.side == candidate.side:
                 return True
         return False
+
+    @staticmethod
+    def _apply_regime_weight(
+        signal: TradeSignal,
+        regime: RegimeAssessment | None,
+        weight_key: str,
+    ) -> TradeSignal:
+        if regime is None or not regime.strategy_weights:
+            return signal
+        weight = regime.strategy_weights.get(weight_key, 1.0)
+        scale = regime.position_scale if regime.position_scale > 0 else 1.0
+        factor = min(1.0, weight * scale)
+        return TradeSignal(
+            symbol=signal.symbol,
+            side=signal.side,
+            timeframe=signal.timeframe,
+            strength=round(signal.strength * factor, 4),
+            reason=f"{signal.reason} | regime weight {weight_key}={weight:.0%}",
+            mode=signal.mode,
+            strategy=signal.strategy,
+            predicted_return=signal.predicted_return,
+            confidence=(signal.confidence or signal.strength) * factor,
+            requested_lots=signal.requested_lots,
+        )

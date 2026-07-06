@@ -55,11 +55,15 @@ def main() -> int:
         if result.market_regime:
             mr = result.market_regime
             print(f"\n=== Market Regime ({mr.symbol}) ===")
-            print(f"  regime          : {mr.regime.value}")
+            print(f"  regime          : {mr.regime.value} ({mr.regime_label})")
             print(f"  ann vol         : {mr.annualized_volatility:.2%}")
             print(f"  ADX             : {mr.adx:.1f}")
+            print(f"  correlation     : {mr.asset_correlation:.2f}")
             print(f"  strategy        : {mr.selected_strategy.value}")
             print(f"  position scale  : {mr.position_scale:.0%}")
+            if mr.strategy_weights:
+                weights = ", ".join(f"{k}={v:.0%}" for k, v in mr.strategy_weights.items())
+                print(f"  weights         : {weights}")
             print(f"  recommended     : {mr.recommended_mode.value}")
             print(f"  reason          : {mr.reason}")
 

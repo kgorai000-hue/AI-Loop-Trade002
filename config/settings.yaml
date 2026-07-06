@@ -194,6 +194,24 @@ multi_agent:
   agent_timeout_seconds: 30
   circuit_breaker_threshold: 3
 
+# Lesson 12: 市場レジーム検出（ルールベース + 確率ウェイト + 確認遅延）
+regime:
+  method: rule_based
+  crisis_vol_threshold: 0.30
+  crisis_correlation_threshold: 0.80
+  ranging_vol_max: 0.15
+  trending_adx_min: 25
+  trending_return_min: 0.05
+  ranging_adx_max: 20
+  confirm_days: 3
+  switch_cost_pct: 0.005
+  crisis_weight_amplify: 1.5
+  transition_strategy: risk_first
+  correlation_benchmark: "#USSPX500"
+  correlation_lookback: 20
+  gmm_min_samples: 60
+  probability_threshold: 0.5
+
 # Lesson 09: 教師あり学習（IC/IR 評価、パイプライン統合は ml.enabled で制御）
 ml:
   enabled: false

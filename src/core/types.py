@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import Enum
 
 
@@ -244,3 +244,10 @@ class RegimeAssessment:
     selected_strategy: StrategyKind = StrategyKind.UNCERTAIN
     trend_confirmed: bool = False
     sideways_confirmed: bool = False
+    regime_label: str = "unknown"
+    probabilities: dict[str, float] = field(default_factory=dict)
+    strategy_weights: dict[str, float] = field(default_factory=dict)
+    is_transition: bool = False
+    asset_correlation: float = 0.0
+    detection_method: str = "rule_based"
+    vol_cluster: str = ""
