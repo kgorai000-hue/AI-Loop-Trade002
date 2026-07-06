@@ -99,6 +99,23 @@ def main() -> int:
         else:
             print("  (no open positions or no exit triggers)")
 
+        if result.hedge_report:
+            hr = result.hedge_report
+            print(f"\n=== Hedging / Beta (Lesson 08) ===")
+            print(f"  benchmark         : {hr.benchmark}")
+            print(f"  portfolio beta    : {hr.portfolio_beta:.2f}")
+            print(f"  dollar-neutral net beta : {hr.dollar_neutral_net_beta:,.0f}")
+            print(f"  beta-neutral hedge      : {hr.beta_neutral_hedge_notional:,.0f} JPY")
+            if hr.recommendation:
+                rec = hr.recommendation
+                print(f"  recommendation    : {rec.reason}")
+                print(f"  net beta before/after: {rec.net_beta_before:,.0f} -> {rec.net_beta_after:,.0f}")
+                print(f"  hedge cost (ann)  : {rec.hedge_cost_annual_pct:.2%} of capital")
+            else:
+                print("  recommendation    : (within beta tolerance, no hedge needed)")
+            for note in hr.notes[:3]:
+                print(f"  note              : {note}")
+
         return 0
     except Exception as exc:  # noqa: BLE001
         print(f"ERROR: {exc}")

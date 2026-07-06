@@ -21,7 +21,7 @@ from src.core.types import (
     SymbolStatsReport,
     TradeSignal,
 )
-from src.data.store import OHLCVStore
+from src.agents.hedging_agent import HedgeReport, HedgingAgent
 from src.execution.cost_model import CostModel
 from src.market.symbol_info import fetch_market_symbol_info
 from src.stats.returns import log_returns
@@ -40,6 +40,7 @@ class PipelineResult:
     execution_plans: list[ExecutionPlan] = field(default_factory=list)
     monitor_reports: list[MonitorReport] = field(default_factory=list)
     position_actions: list[PositionAction] = field(default_factory=list)
+    hedge_report: HedgeReport | None = None
 
 
 class TradingPipeline:
@@ -62,6 +63,7 @@ class TradingPipeline:
         self.execution_agent = ExecutionAgent(config, connector, self.cost_model)
         self.monitor_agent = MonitorAgent(config)
         self.position_agent = PositionAgent(config, connector, store)
+        self.hedging_agent = HedgingAgent(config, connector, store)
 
     def run(self, symbols: list[str] | None = None) -> PipelineResult:
         symbols = symbols or self.config.symbols
@@ -115,4 +117,13 @@ class TradingPipeline:
             result.monitor_reports.append(monitor)
 
         result.position_actions = self.position_agent.review_positions()
+
+        if self.config.hedging.enabled:
+            result.hedge_report = self.hedging_agent.assess(result.signals)
+            if result.hedge_report.recommendation:
+                logger.info(
+                    "HedgingAgent: %s",
+                    result.hedge_report.recommendation.reason,
+                )
+
         return result

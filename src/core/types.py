@@ -30,6 +30,7 @@ class PipelineStage(str, Enum):
     EXECUTION = "execution"
     MONITOR = "monitor"
     POSITION = "position"
+    HEDGING = "hedging"
 
 
 class MarketRegime(str, Enum):

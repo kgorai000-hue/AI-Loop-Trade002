@@ -154,3 +154,18 @@ backtest:
   strategies_tested: 3
   min_mc_prob_positive: 0.50
   round_trip_cost_pct: null
+
+# Lesson 08: Beta 分解とヘッジ（リテールは dry-run のみ）
+hedging:
+  enabled: true
+  dry_run_only: true
+  market_benchmark: "#USSPX500"
+  hedge_instrument: "#USSPX500"
+  hedge_instrument_beta: 1.0
+  retail_borrow_rate_annual: 0.05
+  trading_cost_annual_pct: 0.01
+  target_net_beta: 0.0
+  beta_neutral_tolerance: 0.15
+  min_beta_observations: 60
+  default_symbol_beta: 1.0
+  retail_viable: false

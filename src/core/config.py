@@ -144,6 +144,22 @@ class StrategiesConfig:
 
 
 @dataclass
+class HedgingConfig:
+    enabled: bool
+    dry_run_only: bool
+    market_benchmark: str
+    hedge_instrument: str
+    hedge_instrument_beta: float
+    retail_borrow_rate_annual: float
+    trading_cost_annual_pct: float
+    target_net_beta: float
+    beta_neutral_tolerance: float
+    min_beta_observations: int
+    default_symbol_beta: float
+    retail_viable: bool
+
+
+@dataclass
 class BacktestConfig:
     train_window: int
     test_window: int
@@ -176,6 +192,7 @@ class AppConfig:
     storage: DataStorageConfig
     data: DataConfig
     backtest: BacktestConfig
+    hedging: HedgingConfig
     trading: TradingConfig
     costs: CostConfig
     risk: RiskConfig
@@ -280,6 +297,7 @@ def load_config(
     grid_cfg = strategies_cfg.get("grid", {})
     pair_cfg = strategies_cfg.get("pairs_trading", {})
     backtest_cfg = config_data.get("backtest", {})
+    hedging_cfg = config_data.get("hedging", {})
 
     default_timeframe = str(data_cfg.get("default_timeframe", "H1"))
     timeframes = data_cfg.get("timeframes") or [default_timeframe]
@@ -353,6 +371,20 @@ def load_config(
                 if backtest_cfg.get("round_trip_cost_pct") is not None
                 else None
             ),
+        ),
+        hedging=HedgingConfig(
+            enabled=bool(hedging_cfg.get("enabled", True)),
+            dry_run_only=bool(hedging_cfg.get("dry_run_only", True)),
+            market_benchmark=str(hedging_cfg.get("market_benchmark", "#USSPX500")),
+            hedge_instrument=str(hedging_cfg.get("hedge_instrument", "#USSPX500")),
+            hedge_instrument_beta=float(hedging_cfg.get("hedge_instrument_beta", 1.0)),
+            retail_borrow_rate_annual=float(hedging_cfg.get("retail_borrow_rate_annual", 0.05)),
+            trading_cost_annual_pct=float(hedging_cfg.get("trading_cost_annual_pct", 0.01)),
+            target_net_beta=float(hedging_cfg.get("target_net_beta", 0.0)),
+            beta_neutral_tolerance=float(hedging_cfg.get("beta_neutral_tolerance", 0.15)),
+            min_beta_observations=int(hedging_cfg.get("min_beta_observations", 60)),
+            default_symbol_beta=float(hedging_cfg.get("default_symbol_beta", 1.0)),
+            retail_viable=bool(hedging_cfg.get("retail_viable", False)),
         ),
         trading=_resolve_trading_config(trading_cfg),
         costs=CostConfig(
