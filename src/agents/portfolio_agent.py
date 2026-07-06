@@ -1,0 +1,121 @@
+from __future__ import annotations
+
+import logging
+
+import numpy as np
+
+from src.core.config import AppConfig
+from src.core.types import RegimeAssessment, StrategyKind, TradeSignal
+from src.data.store import OHLCVStore
+from src.agents.mean_reversion_strategy_agent import MeanReversionStrategyAgent
+from src.agents.pair_strategy_agent import PairStrategyAgent
+from src.agents.trend_strategy_agent import TrendStrategyAgent
+from src.features.indicators import bars_to_arrays
+from src.strategies.grid import evaluate_grid
+
+logger = logging.getLogger(__name__)
+
+
+class PortfolioAgent:
+    """Route symbols to classical strategy agents (Lesson 5)."""
+
+    def __init__(self, config: AppConfig, store: OHLCVStore) -> None:
+        self.config = config
+        self.store = store
+        self.trend_agent = TrendStrategyAgent(config, store)
+        self.mr_agent = MeanReversionStrategyAgent(config, store)
+        self.pair_agent = PairStrategyAgent(config, store)
+        self._pair_symbols = {
+            sym for pair in config.strategies.pairs for sym in pair
+        }
+
+    def scan(
+        self,
+        symbols: list[str] | None = None,
+        regime_map: dict[str, RegimeAssessment] | None = None,
+    ) -> list[TradeSignal]:
+        symbols = symbols or self.config.symbols
+        regime_map = regime_map or {}
+        signals: list[TradeSignal] = []
+
+        for symbol in symbols:
+            if symbol in self._pair_symbols:
+                continue
+            regime = regime_map.get(symbol)
+            if regime is not None and regime.selected_strategy == StrategyKind.CRISIS_HALT:
+                continue
+
+            selected = regime.selected_strategy if regime else StrategyKind.UNCERTAIN
+            if selected in (StrategyKind.TREND_FOLLOWING, StrategyKind.UNCERTAIN):
+                sig = self.trend_agent.generate(symbol, regime)
+                if sig is not None:
+                    signals.append(sig)
+
+            if selected in (StrategyKind.MEAN_REVERSION, StrategyKind.UNCERTAIN):
+                sig = self.mr_agent.generate(symbol, regime)
+                if sig is not None:
+                    if not self._duplicate(signals, sig):
+                        signals.append(sig)
+
+            grid_sig = self._grid_signal(symbol, regime)
+            if grid_sig is not None:
+                signals.append(grid_sig)
+
+        pair_signals = self.pair_agent.scan(regime_map)
+        for sig in pair_signals:
+            if not self._duplicate(signals, sig):
+                signals.append(sig)
+
+        return signals
+
+    def _grid_signal(
+        self,
+        symbol: str,
+        regime: RegimeAssessment | None,
+    ) -> TradeSignal | None:
+        cfg = self.config.strategies
+        if not cfg.grid_dry_run_only:
+            return None
+        if regime is not None and regime.selected_strategy not in (
+            StrategyKind.MEAN_REVERSION,
+            StrategyKind.UNCERTAIN,
+        ):
+            return None
+
+        timeframe = self.config.stats.signal_timeframe
+        bars = self.store.get_recent_bars(symbol, timeframe, self.config.history_bars)
+        if len(bars) < cfg.trend_ma_long:
+            return None
+
+        _, _, _, closes, _ = bars_to_arrays(bars)
+        ref = float(np.mean(closes[-cfg.trend_ma_long:]))
+        close = float(closes[-1])
+        result = evaluate_grid(
+            close,
+            ref,
+            cfg.grid_step_pct,
+            cfg.grid_num_grids,
+            cfg.grid_max_loss_pct,
+            dry_run_only=cfg.grid_dry_run_only,
+        )
+        if result is None:
+            return None
+
+        from src.core.types import SignalMode
+
+        return TradeSignal(
+            symbol=symbol,
+            side=result.side,
+            timeframe=timeframe,
+            strength=result.strength,
+            mode=SignalMode.MEAN_REVERSION,
+            strategy=StrategyKind.GRID_DRY_RUN,
+            reason=result.reason,
+        )
+
+    @staticmethod
+    def _duplicate(signals: list[TradeSignal], candidate: TradeSignal) -> bool:
+        for sig in signals:
+            if sig.symbol == candidate.symbol and sig.side == candidate.side:
+                return True
+        return False

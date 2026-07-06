@@ -57,6 +57,9 @@ def main() -> int:
             print(f"\n=== Market Regime ({mr.symbol}) ===")
             print(f"  regime          : {mr.regime.value}")
             print(f"  ann vol         : {mr.annualized_volatility:.2%}")
+            print(f"  ADX             : {mr.adx:.1f}")
+            print(f"  strategy        : {mr.selected_strategy.value}")
+            print(f"  position scale  : {mr.position_scale:.0%}")
             print(f"  recommended     : {mr.recommended_mode.value}")
             print(f"  reason          : {mr.reason}")
 
@@ -74,7 +77,7 @@ def main() -> int:
         print(f"\n=== Signals ({len(result.signals)}) ===")
         for signal in result.signals:
             print(
-                f"  {signal.symbol:12} {signal.side.value:4} {signal.mode.value:15} "
+                f"  {signal.symbol:12} {signal.side.value:4} {signal.strategy.value:18} "
                 f"strength={signal.strength:.3f} | {signal.reason}"
             )
 

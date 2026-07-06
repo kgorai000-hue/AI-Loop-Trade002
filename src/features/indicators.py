@@ -22,6 +22,7 @@ class IndicatorSnapshot:
     atr: float
     atr_pct: float
     ma20: float
+    adx: float = 0.0
 
 
 def ema(values: np.ndarray, span: int) -> np.ndarray:
@@ -134,6 +135,54 @@ def compute_atr(
     return atr
 
 
+def compute_adx(
+    highs: np.ndarray,
+    lows: np.ndarray,
+    closes: np.ndarray,
+    period: int = 14,
+) -> np.ndarray:
+    if len(closes) < period + 2:
+        return np.full(len(closes), np.nan)
+
+    up_move = np.diff(highs, prepend=highs[0])
+    down_move = -np.diff(lows, prepend=lows[0])
+    plus_dm = np.where((up_move > down_move) & (up_move > 0), up_move, 0.0)
+    minus_dm = np.where((down_move > up_move) & (down_move > 0), down_move, 0.0)
+
+    prev_close = np.roll(closes, 1)
+    prev_close[0] = closes[0]
+    tr = np.maximum(highs - lows, np.maximum(np.abs(highs - prev_close), np.abs(lows - prev_close)))
+
+    atr = np.full(len(closes), np.nan)
+    plus_di = np.full(len(closes), np.nan)
+    minus_di = np.full(len(closes), np.nan)
+    dx = np.full(len(closes), np.nan)
+    adx = np.full(len(closes), np.nan)
+
+    atr[period - 1] = np.mean(tr[1:period])
+    pdm = np.mean(plus_dm[1:period])
+    mdm = np.mean(minus_dm[1:period])
+    plus_di[period - 1] = 100 * pdm / atr[period - 1] if atr[period - 1] else 0
+    minus_di[period - 1] = 100 * mdm / atr[period - 1] if atr[period - 1] else 0
+
+    for idx in range(period, len(closes)):
+        atr[idx] = (atr[idx - 1] * (period - 1) + tr[idx]) / period
+        pdm = (pdm * (period - 1) + plus_dm[idx]) / period
+        mdm = (mdm * (period - 1) + minus_dm[idx]) / period
+        plus_di[idx] = 100 * pdm / atr[idx] if atr[idx] else 0
+        minus_di[idx] = 100 * mdm / atr[idx] if atr[idx] else 0
+        di_sum = plus_di[idx] + minus_di[idx]
+        dx[idx] = 100 * abs(plus_di[idx] - minus_di[idx]) / di_sum if di_sum else 0
+
+    first_adx = period + period - 2
+    if first_adx < len(closes):
+        adx[first_adx] = np.nanmean(dx[period - 1 : first_adx + 1])
+        for idx in range(first_adx + 1, len(closes)):
+            adx[idx] = (adx[idx - 1] * (period - 1) + dx[idx]) / period
+
+    return adx
+
+
 def compute_indicators(
     opens: np.ndarray,
     highs: np.ndarray,
@@ -148,6 +197,7 @@ def compute_indicators(
     bb_period: int = 20,
     bb_std: float = 2.0,
     atr_period: int = 14,
+    adx_period: int = 14,
 ) -> dict[str, np.ndarray]:
     diff, dea, histogram = compute_macd(
         closes,
@@ -159,6 +209,7 @@ def compute_indicators(
     rsi = compute_rsi(closes, rsi_period)
     bb_middle, bb_upper, bb_lower, bb_position = compute_bollinger(closes, bb_period, bb_std)
     atr = compute_atr(highs, lows, closes, atr_period)
+    adx = compute_adx(highs, lows, closes, adx_period)
 
     hist_delta = np.full(len(closes), np.nan)
     hist_delta[1:] = np.diff(histogram)
@@ -183,6 +234,7 @@ def compute_indicators(
         "bb_lower": bb_lower,
         "bb_position": bb_position,
         "atr": atr,
+        "adx": adx,
         "ma20": bb_middle,
         "volume": volumes.astype(float),
     }
@@ -224,6 +276,7 @@ def latest_snapshot(
         atr=atr_val,
         atr_pct=atr_pct,
         ma20=float(data["ma20"][idx]) if not np.isnan(data["ma20"][idx]) else close_val,
+        adx=float(data["adx"][idx]) if not np.isnan(data["adx"][idx]) else 0.0,
     )
 
 

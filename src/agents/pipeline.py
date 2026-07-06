@@ -9,7 +9,7 @@ from src.agents.position_agent import PositionAgent
 from src.agents.regime_agent import RegimeAgent
 from src.agents.research_agent import ResearchAgent
 from src.agents.risk_agent import RiskAgent
-from src.agents.signal_agent import SignalAgent
+from src.agents.portfolio_agent import PortfolioAgent
 from src.core.config import AppConfig
 from src.core.mt5_connector import MT5Connector
 from src.core.types import (
@@ -57,7 +57,7 @@ class TradingPipeline:
         self.cost_model = CostModel(config)
         self.research_agent = ResearchAgent(config, store)
         self.regime_agent = RegimeAgent(config, store)
-        self.signal_agent = SignalAgent(config, store)
+        self.portfolio_agent = PortfolioAgent(config, store)
         self.risk_agent = RiskAgent(config, connector, store)
         self.execution_agent = ExecutionAgent(config, connector, self.cost_model)
         self.monitor_agent = MonitorAgent(config)
@@ -73,10 +73,12 @@ class TradingPipeline:
         result.market_regime = self.regime_agent.assess_market_proxy()
         if result.market_regime:
             logger.info(
-                "RegimeAgent market proxy %s: %s (%s)",
+                "RegimeAgent market proxy %s: %s strategy=%s scale=%.0f%% (%s)",
                 result.market_regime.symbol,
                 result.market_regime.regime.value,
-                result.market_regime.recommended_mode.value,
+                result.market_regime.selected_strategy.value,
+                result.market_regime.position_scale * 100,
+                result.market_regime.reason,
             )
 
         for symbol in symbols:
@@ -84,11 +86,12 @@ class TradingPipeline:
             if assessment is not None:
                 result.regime_map[symbol] = assessment
 
-        result.signals = self.signal_agent.scan(symbols, result.regime_map)
-        logger.info("SignalAgent: %d signal(s)", len(result.signals))
+        result.signals = self.portfolio_agent.scan(symbols, result.regime_map)
+        logger.info("PortfolioAgent: %d signal(s)", len(result.signals))
 
         for signal in result.signals:
-            risk = self.risk_agent.review(signal, self.config.trading.default_lots)
+            regime = result.regime_map.get(signal.symbol)
+            risk = self.risk_agent.review(signal, self.config.trading.default_lots, regime)
             result.risk_decisions.append(risk)
             if risk.approved_lots <= 0:
                 logger.info("RiskAgent rejected %s: %s", signal.symbol, risk.reason)

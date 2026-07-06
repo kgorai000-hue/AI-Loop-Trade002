@@ -81,6 +81,7 @@ class FeatureEngine:
             "bb_period": cfg.bb_period,
             "bb_std": cfg.bb_std,
             "atr_period": cfg.atr_period,
+            "adx_period": self.config.strategies.adx_period,
         }
 
     def _mode_for_regime(self, regime: MarketRegime | None) -> SignalMode:

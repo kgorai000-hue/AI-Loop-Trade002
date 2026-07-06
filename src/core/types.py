@@ -44,6 +44,15 @@ class SignalMode(str, Enum):
     NONE = "none"
 
 
+class StrategyKind(str, Enum):
+    TREND_FOLLOWING = "trend_following"
+    MEAN_REVERSION = "mean_reversion"
+    PAIRS = "pairs"
+    GRID_DRY_RUN = "grid_dry_run"
+    UNCERTAIN = "uncertain"
+    CRISIS_HALT = "crisis_halt"
+
+
 @dataclass
 class TradeSignal:
     symbol: str
@@ -52,6 +61,7 @@ class TradeSignal:
     strength: float
     reason: str
     mode: SignalMode = SignalMode.NONE
+    strategy: StrategyKind = StrategyKind.UNCERTAIN
 
 
 @dataclass
@@ -122,3 +132,8 @@ class RegimeAssessment:
     recent_return: float
     recommended_mode: SignalMode
     reason: str
+    adx: float = 0.0
+    position_scale: float = 1.0
+    selected_strategy: StrategyKind = StrategyKind.UNCERTAIN
+    trend_confirmed: bool = False
+    sideways_confirmed: bool = False

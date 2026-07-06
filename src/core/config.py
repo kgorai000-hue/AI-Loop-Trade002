@@ -91,6 +91,31 @@ class IndicatorsConfig:
 
 
 @dataclass
+class StrategiesConfig:
+    allocation: str
+    uncertain_position_scale: float
+    pairs: list[list[str]]
+    trend_ma_short: int
+    trend_ma_long: int
+    adx_period: int
+    adx_trend_threshold: float
+    adx_sideways_threshold: float
+    adx_confirm_days: int
+    ma_side_days: int
+    mr_rsi_oversold: float
+    mr_rsi_overbought: float
+    mr_bb_entry_low: float
+    mr_bb_entry_high: float
+    grid_dry_run_only: bool
+    grid_step_pct: float
+    grid_num_grids: int
+    grid_max_loss_pct: float
+    pair_zscore_entry: float
+    pair_zscore_exit: float
+    pair_lookback: int
+
+
+@dataclass
 class AppConfig:
     broker_name: str
     account_type: str
@@ -106,6 +131,7 @@ class AppConfig:
     risk: RiskConfig
     stats: StatsConfig
     indicators: IndicatorsConfig
+    strategies: StrategiesConfig
     log_level: str
     log_file: str
     raw: dict[str, Any] = field(default_factory=dict, repr=False)
@@ -197,7 +223,12 @@ def load_config(
     risk_cfg = config_data.get("risk", {})
     stats_cfg = config_data.get("stats", {})
     indicators_cfg = config_data.get("indicators", {})
+    strategies_cfg = config_data.get("strategies", {})
     symbols_cfg = config_data.get("symbols", {})
+    trend_cfg = strategies_cfg.get("trend", {})
+    mr_cfg = strategies_cfg.get("mean_reversion", {})
+    grid_cfg = strategies_cfg.get("grid", {})
+    pair_cfg = strategies_cfg.get("pairs_trading", {})
 
     default_timeframe = str(data_cfg.get("default_timeframe", "H1"))
     timeframes = data_cfg.get("timeframes") or [default_timeframe]
@@ -263,6 +294,29 @@ def load_config(
             divergence_lookback=int(indicators_cfg.get("divergence_lookback", 30)),
             signal_score_threshold=float(indicators_cfg.get("signal_score_threshold", 0.15)),
             risk_free_rate=float(indicators_cfg.get("risk_free_rate", 0.04)),
+        ),
+        strategies=StrategiesConfig(
+            allocation=str(strategies_cfg.get("allocation", "dynamic")),
+            uncertain_position_scale=float(strategies_cfg.get("uncertain_position_scale", 0.5)),
+            pairs=[list(p) for p in strategies_cfg.get("pairs", [])],
+            trend_ma_short=int(trend_cfg.get("ma_short", 5)),
+            trend_ma_long=int(trend_cfg.get("ma_long", 20)),
+            adx_period=int(trend_cfg.get("adx_period", 14)),
+            adx_trend_threshold=float(trend_cfg.get("adx_trend_threshold", 25)),
+            adx_sideways_threshold=float(trend_cfg.get("adx_sideways_threshold", 20)),
+            adx_confirm_days=int(trend_cfg.get("adx_confirm_days", 5)),
+            ma_side_days=int(trend_cfg.get("ma_side_days", 10)),
+            mr_rsi_oversold=float(mr_cfg.get("rsi_oversold", 30)),
+            mr_rsi_overbought=float(mr_cfg.get("rsi_overbought", 70)),
+            mr_bb_entry_low=float(mr_cfg.get("bb_entry_low", 0.15)),
+            mr_bb_entry_high=float(mr_cfg.get("bb_entry_high", 0.85)),
+            grid_dry_run_only=bool(grid_cfg.get("dry_run_only", True)),
+            grid_step_pct=float(grid_cfg.get("grid_step_pct", 0.04)),
+            grid_num_grids=int(grid_cfg.get("num_grids", 5)),
+            grid_max_loss_pct=float(grid_cfg.get("max_loss_pct", 5.0)),
+            pair_zscore_entry=float(pair_cfg.get("zscore_entry", 2.0)),
+            pair_zscore_exit=float(pair_cfg.get("zscore_exit", 0.5)),
+            pair_lookback=int(pair_cfg.get("lookback", 20)),
         ),
         log_level=str(logging_cfg.get("level", "INFO")),
         log_file=str(logging_cfg.get("file", "logs/mt5_loop.log")),

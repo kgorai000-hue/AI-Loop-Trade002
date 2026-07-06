@@ -4,7 +4,7 @@ import logging
 
 from src.core.config import AppConfig
 from src.core.mt5_connector import MT5Connector
-from src.core.types import RiskDecision, RiskDecisionType, TradeSignal
+from src.core.types import RiskDecision, RiskDecisionType, TradeSignal, RegimeAssessment
 from src.data.store import OHLCVStore
 from src.features.feature_vector import FeatureEngine
 from src.stats.returns import log_returns
@@ -24,7 +24,12 @@ class RiskAgent:
         self.stats = config.stats
         self.engine = FeatureEngine(config)
 
-    def review(self, signal: TradeSignal, requested_lots: float) -> RiskDecision:
+    def review(
+        self,
+        signal: TradeSignal,
+        requested_lots: float,
+        regime: RegimeAssessment | None = None,
+    ) -> RiskDecision:
         account = self.connector.get_account_info()
         equity = float(account.get("equity", 0.0))
         if equity <= 0:
@@ -44,7 +49,8 @@ class RiskAgent:
 
         vol_factor = self._volatility_scale(signal.symbol)
         atr_factor = self._atr_scale(signal.symbol)
-        scale = min(vol_factor, atr_factor)
+        regime_scale = regime.position_scale if regime else 1.0
+        scale = min(vol_factor, atr_factor) * regime_scale
         adjusted_lots = round(requested_lots * scale, 2)
 
         if adjusted_lots <= 0:
@@ -60,7 +66,7 @@ class RiskAgent:
                 approved_lots=adjusted_lots,
                 reason=(
                     f"risk scaling: {requested_lots} -> {adjusted_lots} lots "
-                    f"(vol={vol_factor:.2f}, atr={atr_factor:.2f})"
+                    f"(vol={vol_factor:.2f}, atr={atr_factor:.2f}, regime={regime_scale:.2f})"
                 ),
             )
 

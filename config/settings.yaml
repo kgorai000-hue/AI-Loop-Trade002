@@ -89,3 +89,36 @@ indicators:
   divergence_lookback: 30
   signal_score_threshold: 0.15
   risk_free_rate: 0.04
+
+# Lesson 05: 古典的戦略パラダイム（5.5 オプションは対象外）
+strategies:
+  allocation: dynamic
+  uncertain_position_scale: 0.5
+  pairs:
+    - ["#USSPX500", "#US30"]
+    - ["#USSPX500", "#USNDAQ100"]
+    - ["EURUSD", "GBPUSD"]
+    - ["GOLD", "SILVER"]
+  trend:
+    ma_short: 5
+    ma_long: 20
+    adx_period: 14
+    adx_trend_threshold: 25
+    adx_sideways_threshold: 20
+    adx_confirm_days: 5
+    ma_side_days: 10
+  mean_reversion:
+    rsi_oversold: 30
+    rsi_overbought: 70
+    bb_entry_low: 0.15
+    bb_entry_high: 0.85
+  grid:
+    dry_run_only: true
+    grid_step_pct: 0.04
+    num_grids: 5
+    max_loss_pct: 5.0
+  pairs_trading:
+    zscore_entry: 2.0
+    zscore_exit: 0.5
+    lookback: 20
+  # Martingale は実装しない（Lesson 5.4 警告のみ）
