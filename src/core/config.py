@@ -144,6 +144,27 @@ class StrategiesConfig:
 
 
 @dataclass
+class MLConfig:
+    enabled: bool
+    model_type: str
+    label_horizon_bars: int
+    label_threshold: float
+    lookback: int
+    n_splits: int
+    min_train_samples: int
+    ic_threshold: float
+    ir_threshold: float
+    ic_degrade_ratio: float
+    rolling_ic_window: int
+    min_feature_ic: float
+    max_features: int
+    signal_probability_threshold: float
+    random_forest_estimators: int
+    random_forest_max_depth: int
+    random_state: int
+
+
+@dataclass
 class HedgingConfig:
     enabled: bool
     dry_run_only: bool
@@ -193,6 +214,7 @@ class AppConfig:
     data: DataConfig
     backtest: BacktestConfig
     hedging: HedgingConfig
+    ml: MLConfig
     trading: TradingConfig
     costs: CostConfig
     risk: RiskConfig
@@ -298,6 +320,7 @@ def load_config(
     pair_cfg = strategies_cfg.get("pairs_trading", {})
     backtest_cfg = config_data.get("backtest", {})
     hedging_cfg = config_data.get("hedging", {})
+    ml_cfg = config_data.get("ml", {})
 
     default_timeframe = str(data_cfg.get("default_timeframe", "H1"))
     timeframes = data_cfg.get("timeframes") or [default_timeframe]
@@ -385,6 +408,25 @@ def load_config(
             min_beta_observations=int(hedging_cfg.get("min_beta_observations", 60)),
             default_symbol_beta=float(hedging_cfg.get("default_symbol_beta", 1.0)),
             retail_viable=bool(hedging_cfg.get("retail_viable", False)),
+        ),
+        ml=MLConfig(
+            enabled=bool(ml_cfg.get("enabled", False)),
+            model_type=str(ml_cfg.get("model_type", "auto")),
+            label_horizon_bars=int(ml_cfg.get("label_horizon_bars", 5)),
+            label_threshold=float(ml_cfg.get("label_threshold", 0.001)),
+            lookback=int(ml_cfg.get("lookback", 20)),
+            n_splits=int(ml_cfg.get("n_splits", 5)),
+            min_train_samples=int(ml_cfg.get("min_train_samples", 100)),
+            ic_threshold=float(ml_cfg.get("ic_threshold", 0.03)),
+            ir_threshold=float(ml_cfg.get("ir_threshold", 0.5)),
+            ic_degrade_ratio=float(ml_cfg.get("ic_degrade_ratio", 0.5)),
+            rolling_ic_window=int(ml_cfg.get("rolling_ic_window", 20)),
+            min_feature_ic=float(ml_cfg.get("min_feature_ic", 0.01)),
+            max_features=int(ml_cfg.get("max_features", 12)),
+            signal_probability_threshold=float(ml_cfg.get("signal_probability_threshold", 0.55)),
+            random_forest_estimators=int(ml_cfg.get("random_forest_estimators", 100)),
+            random_forest_max_depth=int(ml_cfg.get("random_forest_max_depth", 5)),
+            random_state=int(ml_cfg.get("random_state", 42)),
         ),
         trading=_resolve_trading_config(trading_cfg),
         costs=CostConfig(

@@ -169,3 +169,23 @@ hedging:
   min_beta_observations: 60
   default_symbol_beta: 1.0
   retail_viable: false
+
+# Lesson 09: 教師あり学習（IC/IR 評価、パイプライン統合は ml.enabled で制御）
+ml:
+  enabled: false
+  model_type: auto
+  label_horizon_bars: 5
+  label_threshold: 0.001
+  lookback: 20
+  n_splits: 5
+  min_train_samples: 100
+  ic_threshold: 0.03
+  ir_threshold: 0.5
+  ic_degrade_ratio: 0.5
+  rolling_ic_window: 20
+  min_feature_ic: 0.01
+  max_features: 12
+  signal_probability_threshold: 0.55
+  random_forest_estimators: 100
+  random_forest_max_depth: 5
+  random_state: 42

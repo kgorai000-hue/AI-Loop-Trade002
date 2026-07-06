@@ -8,6 +8,7 @@ from src.core.config import AppConfig
 from src.core.types import RegimeAssessment, StrategyKind, TradeSignal
 from src.data.store import OHLCVStore
 from src.agents.mean_reversion_strategy_agent import MeanReversionStrategyAgent
+from src.agents.ml_signal_agent import MLSignalAgent
 from src.agents.pair_strategy_agent import PairStrategyAgent
 from src.agents.trend_strategy_agent import TrendStrategyAgent
 from src.features.indicators import bars_to_arrays
@@ -25,6 +26,7 @@ class PortfolioAgent:
         self.trend_agent = TrendStrategyAgent(config, store)
         self.mr_agent = MeanReversionStrategyAgent(config, store)
         self.pair_agent = PairStrategyAgent(config, store)
+        self.ml_agent = MLSignalAgent(config, store)
         self._pair_symbols = {
             sym for pair in config.strategies.pairs for sym in pair
         }
@@ -60,6 +62,11 @@ class PortfolioAgent:
             grid_sig = self._grid_signal(symbol, regime)
             if grid_sig is not None:
                 signals.append(grid_sig)
+
+            if self.config.ml.enabled:
+                ml_sig = self.ml_agent.generate(symbol)
+                if ml_sig is not None and not self._duplicate(signals, ml_sig):
+                    signals.append(ml_sig)
 
         pair_signals = self.pair_agent.scan(regime_map)
         for sig in pair_signals:
