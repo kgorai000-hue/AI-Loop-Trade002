@@ -1,0 +1,41 @@
+broker:
+  name: PxPro
+  account_type: demo
+
+mt5:
+  # VPS上のMT5ターミナルパス（未指定なら自動検出）
+  # Windows例: "C:/Program Files/PxPro MetaTrader 5/terminal64.exe"
+  path: null
+  timeout_ms: 60000
+
+symbols:
+  indices:
+    - "#US30"
+    - "#USSPX500"
+    - "#USNDAQ100"
+    - "#Japan225"
+    - "#Germany40"
+    - "#UK100"
+  commodities:
+    - GOLD
+    - SILVER
+    - WTI
+  forex:
+    - EURUSD
+    - GBPUSD
+    - USDJPY
+
+data:
+  default_timeframe: H1
+  history_bars: 500
+  timeframes:
+    - H1
+    - H4
+    - D1
+  storage:
+    type: sqlite
+    path: data/mt5_loop.db
+
+logging:
+  level: INFO
+  file: logs/mt5_loop.log

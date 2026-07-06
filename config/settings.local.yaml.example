@@ -1,0 +1,7 @@
+# このファイルを settings.local.yaml にコピーして認証情報を設定してください。
+# settings.local.yaml は .gitignore 対象です（GitHubにpushされません）。
+
+mt5:
+  login: 12345678
+  password: "your_password"
+  server: "PxPro-Demo"
