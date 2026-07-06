@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 from typing import Any, Callable, TypeVar
 
 from src.agents.arbitration import resolve_signal_conflicts, vote_on_proposal
+from src.agents.cost_estimator_agent import CostEstimatorAgent
 from src.agents.decision_agent import DecisionAgent
 from src.agents.execution_agent import ExecutionAgent
 from src.agents.hedging_agent import HedgeReport, HedgingAgent
@@ -46,6 +47,7 @@ from src.online.types import EvolutionReport
 from src.portfolio.types import PortfolioReport
 from src.risk.types import RiskControlReport
 from src.data.store import OHLCVStore
+from src.execution.costs.types import CostPipelineReport
 from src.execution.cost_model import CostModel
 from src.execution.exceptions import ExecutionError
 from src.market.symbol_info import fetch_market_symbol_info
@@ -76,6 +78,7 @@ class PipelineResult:
     risk_control_report: RiskControlReport | None = None
     portfolio_report: PortfolioReport | None = None
     evolution_report: EvolutionReport | None = None
+    cost_report: CostPipelineReport | None = None
 
 
 class MetaAgent:
@@ -100,6 +103,7 @@ class MetaAgent:
         self.portfolio_agent = PortfolioAgent(config, store)
         self.portfolio_construction_agent = PortfolioConstructionAgent(config, store)
         self.evolution_agent = EvolutionAgent(config)
+        self.cost_estimator_agent = CostEstimatorAgent(config, self.cost_model)
         self.risk_agent = RiskAgent(config, connector, store)
         self.decision_agent = DecisionAgent(config, connector, store, self.risk_agent)
         self.execution_agent = ExecutionAgent(config, connector, self.cost_model)
@@ -315,6 +319,41 @@ class MetaAgent:
             closes = [float(b["close"]) for b in bars]
             rets = log_returns(closes)
             daily_vol = volatility(rets, annualize=False) if len(rets) else 0.02
+
+            if self.config.costs.enabled:
+                tradability = self._safe_call(
+                    "CostEstimatorAgent",
+                    lambda s=signal, r=risk, si=symbol_info, dv=daily_vol: self.cost_estimator_agent.assess_trade(
+                        s, r.approved_lots, si, dv
+                    ),
+                    default=None,
+                )
+                if tradability is not None:
+                    if result.cost_report is None:
+                        result.cost_report = CostPipelineReport()
+                    result.cost_report.assessments.append(tradability)
+                    result.cost_report.total_estimated_cost_jpy += (
+                        tradability.notional * tradability.costs.total_pct / 100.0
+                    )
+                    if not tradability.tradable:
+                        result.cost_report.blocked_count += 1
+                        result.cost_report.warnings.extend(tradability.warnings)
+                        if self.config.costs.block_untradable:
+                            logger.info(
+                                "CostEstimator blocked %s: net alpha %.4f%%",
+                                signal.symbol,
+                                tradability.net_alpha_pct,
+                            )
+                            arbitration_notes.append(
+                                ArbitrationResult(
+                                    symbol=signal.symbol,
+                                    approved=False,
+                                    net_score=-1,
+                                    votes=[],
+                                    reason=f"untradable: net alpha {tradability.net_alpha_pct:.4f}%",
+                                )
+                            )
+                            continue
 
             plan = self.execution_agent.plan(signal, risk, symbol_info, daily_vol)
             try:

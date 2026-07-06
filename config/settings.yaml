@@ -61,6 +61,18 @@ costs:
   slippage_rate: 0.0003
   market_impact_Y: 0.5
   use_spread_when_slippage_unknown: true
+  # Lesson 18: trading costs and tradability
+  enabled: true
+  slippage_model: sqrt          # flat | linear | sqrt
+  slippage_k_linear: 0.3
+  slippage_k_sqrt: 1.0
+  default_adv_notional: 100000000
+  signal_decay_halflife_minutes: 120
+  execution_delay_minutes: 5
+  min_net_alpha_pct: 0.0
+  max_order_adv_ratio: 0.05
+  block_untradable: true
+  opportunity_cost_enabled: true
 
 risk:
   max_total_exposure_pct: 60.0

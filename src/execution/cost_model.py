@@ -160,6 +160,6 @@ class CostModel:
     ) -> float:
         sigma = daily_volatility if daily_volatility is not None else 0.02
         # Lesson 02 sqrt law with participation ~ notional fraction proxy
-        participation = min(max(notional_jpy / 100_000_000.0, 1e-6), 1.0)
+        participation = min(max(notional_jpy / self.costs.default_adv_notional, 1e-6), 1.0)
         impact_rate = self.costs.market_impact_Y * sigma * math.sqrt(participation)
         return notional_jpy * impact_rate

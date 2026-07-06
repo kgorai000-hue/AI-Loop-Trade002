@@ -233,6 +233,22 @@ def main() -> int:
             for warning in er.warnings[:3]:
                 print(f"  warning           : {warning}")
 
+        if result.cost_report:
+            cr = result.cost_report
+            print(f"\n=== Trading Costs / Tradability (Lesson 18) ===")
+            print(f"  assessments       : {len(cr.assessments)}")
+            print(f"  blocked           : {cr.blocked_count}")
+            print(f"  total est. cost   : {cr.total_estimated_cost_jpy:,.2f} JPY")
+            for assessment in cr.assessments[:5]:
+                print(
+                    f"  {assessment.symbol:12} gross={assessment.gross_alpha_pct:+.3f}% "
+                    f"cost={assessment.costs.total_pct:.3f}% "
+                    f"net={assessment.net_alpha_pct:+.3f}% "
+                    f"tradable={assessment.tradable} fill={assessment.fill_probability:.0%}"
+                )
+            for warning in cr.warnings[:3]:
+                print(f"  warning           : {warning}")
+
         return 0
     except Exception as exc:  # noqa: BLE001
         print(f"ERROR: {exc}")

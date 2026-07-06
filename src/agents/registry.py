@@ -87,6 +87,18 @@ def standard_agent_registry() -> list[AgentSpec]:
         ),
         AgentSpec(
             role=AgentRole.EXECUTION,
+            name="CostEstimatorAgent",
+            responsibilities=[
+                "slippage and impact estimation",
+                "gross-to-net alpha assessment",
+                "tradability veto before execution",
+                "fill probability and order/ADV checks",
+            ],
+            not_responsible=["signal generation", "risk limits"],
+            metric="net alpha after costs, blocked trades",
+        ),
+        AgentSpec(
+            role=AgentRole.EXECUTION,
             name="ExecutionAgent",
             responsibilities=["order planning", "cost estimation", "execution"],
             not_responsible=["signals", "risk limits"],

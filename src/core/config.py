@@ -77,6 +77,17 @@ class CostConfig:
     slippage_rate: float
     market_impact_Y: float
     use_spread_when_slippage_unknown: bool
+    enabled: bool
+    slippage_model: str
+    slippage_k_linear: float
+    slippage_k_sqrt: float
+    default_adv_notional: float
+    signal_decay_halflife_minutes: float
+    execution_delay_minutes: float
+    min_net_alpha_pct: float
+    max_order_adv_ratio: float
+    block_untradable: bool
+    opportunity_cost_enabled: bool
 
 
 @dataclass
@@ -714,6 +725,19 @@ def load_config(
             use_spread_when_slippage_unknown=bool(
                 costs_cfg.get("use_spread_when_slippage_unknown", True)
             ),
+            enabled=bool(costs_cfg.get("enabled", True)),
+            slippage_model=str(costs_cfg.get("slippage_model", "sqrt")),
+            slippage_k_linear=float(costs_cfg.get("slippage_k_linear", 0.3)),
+            slippage_k_sqrt=float(costs_cfg.get("slippage_k_sqrt", 1.0)),
+            default_adv_notional=float(costs_cfg.get("default_adv_notional", 100_000_000.0)),
+            signal_decay_halflife_minutes=float(
+                costs_cfg.get("signal_decay_halflife_minutes", 120.0)
+            ),
+            execution_delay_minutes=float(costs_cfg.get("execution_delay_minutes", 5.0)),
+            min_net_alpha_pct=float(costs_cfg.get("min_net_alpha_pct", 0.0)),
+            max_order_adv_ratio=float(costs_cfg.get("max_order_adv_ratio", 0.05)),
+            block_untradable=bool(costs_cfg.get("block_untradable", True)),
+            opportunity_cost_enabled=bool(costs_cfg.get("opportunity_cost_enabled", True)),
         ),
         risk=RiskConfig(
             max_total_exposure_pct=float(risk_cfg.get("max_total_exposure_pct", 60.0)),
