@@ -14,8 +14,10 @@ from src.regime.detection import (
     select_strategy_from_weights,
     volatility_cluster_label,
 )
+from src.regime.health import assess_regime_health, detect_uncertain_triggers
 from src.regime.history import RegimeHistoryStore
 from src.regime.probabilistic import ProbabilisticRegimeDetector
+from src.regime.resilience import determine_degradation_level, uncertain_position_scale
 from src.stats.returns import log_returns
 from src.stats.timeseries import detect_regime, regime_to_signal_mode
 from src.strategies.strategy_selection import select_strategy_kind
@@ -24,7 +26,7 @@ logger = logging.getLogger(__name__)
 
 
 class RegimeAgent:
-    """Market regime router with rule-based + probabilistic detection (Lesson 12)."""
+    """Regime router with misjudgment resilience (Lesson 12-13)."""
 
     def __init__(self, config: AppConfig, store: OHLCVStore) -> None:
         self.config = config
@@ -32,6 +34,7 @@ class RegimeAgent:
         self.stats = config.stats
         self.strategies = config.strategies
         self.regime_cfg = config.regime
+        self.resilience_cfg = config.resilience
         self.engine = FeatureEngine(config)
         self.history = RegimeHistoryStore(config.storage.path)
         self._gmm: ProbabilisticRegimeDetector | None = None
@@ -78,18 +81,74 @@ class RegimeAgent:
                 ranging_adx_max=self.regime_cfg.ranging_adx_max,
             )
 
-        confirmed_label = self.history.apply_confirmation(
+        max_prob = max(detection.probabilities.values()) if detection.probabilities else 0.0
+        confirmed_label, pending_switch = self.history.apply_confirmation(
             symbol,
             timeframe,
             detection.label,
             self.regime_cfg.confirm_days,
         )
+
+        post_switch_days = self.history.days_since_last_switch(symbol, timeframe)
+        adx_oscillation = self.history.detect_adx_oscillation(
+            symbol,
+            timeframe,
+            threshold=self.regime_cfg.trending_adx_min,
+            band=self.regime_cfg.adx_boundary_high - self.regime_cfg.trending_adx_min,
+            lookback=self.resilience_cfg.oscillation_lookback,
+        )
+
+        uncertain, uncertain_reasons = detect_uncertain_triggers(
+            max_probability=max_prob,
+            uncertain_prob_threshold=self.resilience_cfg.uncertain_prob_threshold,
+            adx=adx_val,
+            adx_boundary_low=self.regime_cfg.adx_boundary_low,
+            adx_boundary_high=self.regime_cfg.adx_boundary_high,
+            annualized_volatility=ann_vol,
+            ranging_vol_max=self.regime_cfg.ranging_vol_max,
+            trending_adx_min=self.regime_cfg.trending_adx_min,
+            pending_switch=pending_switch,
+            post_switch_days=post_switch_days,
+            post_switch_uncertain_days=self.regime_cfg.post_switch_uncertain_days,
+        )
+
+        if confirmed_label == "uncertain":
+            uncertain = True
+            uncertain_reasons.append("confirmation pending")
+
+        switch_stats = self.history.switch_stats(symbol, days=30)
+        span_weeks = max(switch_stats.get("span_days", 7) / 7, 1)
+        switches_per_week = switch_stats.get("switches", 0.0) / span_weeks
+
+        health = assess_regime_health(
+            symbol,
+            switch_stats,
+            max_switches_per_week=self.resilience_cfg.max_switches_per_week,
+            min_regime_duration_days=self.resilience_cfg.min_regime_duration_days,
+            adx_oscillation=adx_oscillation,
+            max_probability=max_prob,
+            clear_prob_threshold=self.resilience_cfg.clear_prob_threshold,
+            uncertain_prob_threshold=self.resilience_cfg.uncertain_prob_threshold,
+        )
+
+        degradation = determine_degradation_level(
+            max_probability=max_prob,
+            clear_prob_threshold=self.resilience_cfg.clear_prob_threshold,
+            uncertain_prob_threshold=self.resilience_cfg.uncertain_prob_threshold,
+            health_fail=not health.healthy,
+            data_quality_ok=True,
+            force_defensive=uncertain and self.resilience_cfg.uncertain_strategy == "worst_case",
+        )
+
         history_entry = self.history.record(
             symbol,
             timeframe,
             detection.label,
             confirmed_label,
             detection.reason,
+            max_probability=max_prob,
+            adx=adx_val,
+            degradation_level=int(degradation),
         )
         if history_entry.switched:
             logger.info(
@@ -112,14 +171,25 @@ class RegimeAgent:
 
         weight_selected, weight_mode, weight_scale = select_strategy_from_weights(
             detection.strategy_weights,
-            detection.is_transition or confirmed_label == "transition",
+            detection.is_transition or uncertain,
             self.strategies.uncertain_position_scale,
         )
+
+        effective_label = confirmed_label
+        if uncertain:
+            effective_label = "uncertain"
 
         if detection.label == "crisis" or confirmed_label == "crisis":
             selected = StrategyKind.CRISIS_HALT
             mode = SignalMode.NONE
             scale = 0.0
+        elif effective_label == "uncertain":
+            selected = weight_selected
+            mode = weight_mode if weight_mode != SignalMode.NONE else SignalMode.MOMENTUM
+            scale = uncertain_position_scale(
+                min(scale, weight_scale),
+                self.resilience_cfg.uncertain_strategy,
+            )
         elif confirmed_label == "trending":
             selected = StrategyKind.TREND_FOLLOWING
             mode = SignalMode.MOMENTUM
@@ -142,6 +212,8 @@ class RegimeAgent:
             mode = regime_to_signal_mode(detection.primary_regime)
 
         reason = f"{detection.reason} | confirmed={confirmed_label} | {adx_reason}"
+        if uncertain:
+            reason += f" | uncertain: {', '.join(uncertain_reasons[:2])}"
 
         return RegimeAssessment(
             symbol=symbol,
@@ -155,13 +227,22 @@ class RegimeAgent:
             selected_strategy=selected,
             trend_confirmed=trend_ok,
             sideways_confirmed=sideways_ok,
-            regime_label=confirmed_label,
+            regime_label=effective_label,
             probabilities=detection.probabilities,
             strategy_weights=detection.strategy_weights,
-            is_transition=detection.is_transition or confirmed_label == "transition",
+            is_transition=detection.is_transition or effective_label in ("transition", "uncertain"),
             asset_correlation=asset_corr,
             detection_method=detection.detection_method,
             vol_cluster=vol_cluster,
+            uncertain=uncertain,
+            max_probability=max_prob,
+            degradation_level=int(degradation),
+            health_warnings=health.warnings,
+            misjudgment_pattern=health.misjudgment_pattern.value if health.misjudgment_pattern else None,
+            switches_per_week=switches_per_week,
+            avg_regime_duration_days=switch_stats.get("avg_duration_days", 0.0),
+            adx_oscillation=adx_oscillation,
+            uncertain_reasons=uncertain_reasons,
         )
 
     def assess_market_proxy(self) -> RegimeAssessment | None:

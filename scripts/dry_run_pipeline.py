@@ -158,6 +158,15 @@ def main() -> int:
             else:
                 print("  agent health      : all agents healthy")
 
+        if result.resilience_report:
+            rr = result.resilience_report
+            print(f"\n=== Resilience (Lesson 13) ===")
+            print(f"  degradation level : {rr.level_name} ({rr.degradation_level})")
+            print(f"  position scale    : {rr.position_scale_multiplier:.0%}")
+            if rr.warnings:
+                for warning in rr.warnings[:3]:
+                    print(f"  warning           : {warning}")
+
         return 0
     except Exception as exc:  # noqa: BLE001
         print(f"ERROR: {exc}")

@@ -188,6 +188,23 @@ class RegimeConfig:
     correlation_lookback: int
     gmm_min_samples: int
     probability_threshold: float
+    adx_boundary_low: float
+    adx_boundary_high: float
+    post_switch_uncertain_days: int
+
+
+@dataclass
+class ResilienceConfig:
+    enabled: bool
+    uncertain_prob_threshold: float
+    clear_prob_threshold: float
+    cautious_position_scale: float
+    defensive_position_scale: float
+    uncertain_position_scale: float
+    uncertain_strategy: str
+    max_switches_per_week: float
+    min_regime_duration_days: float
+    oscillation_lookback: int
 
 
 @dataclass
@@ -265,6 +282,7 @@ class AppConfig:
     execution: ExecutionConfig
     multi_agent: MultiAgentConfig
     regime: RegimeConfig
+    resilience: ResilienceConfig
     ml: MLConfig
     trading: TradingConfig
     costs: CostConfig
@@ -375,6 +393,7 @@ def load_config(
     execution_cfg = config_data.get("execution", {})
     multi_agent_cfg = config_data.get("multi_agent", {})
     regime_cfg = config_data.get("regime", {})
+    resilience_cfg = config_data.get("resilience", {})
     ml_cfg = config_data.get("ml", {})
 
     default_timeframe = str(data_cfg.get("default_timeframe", "H1"))
@@ -506,6 +525,21 @@ def load_config(
             correlation_lookback=int(regime_cfg.get("correlation_lookback", 20)),
             gmm_min_samples=int(regime_cfg.get("gmm_min_samples", 60)),
             probability_threshold=float(regime_cfg.get("probability_threshold", 0.5)),
+            adx_boundary_low=float(regime_cfg.get("adx_boundary_low", 22.0)),
+            adx_boundary_high=float(regime_cfg.get("adx_boundary_high", 28.0)),
+            post_switch_uncertain_days=int(regime_cfg.get("post_switch_uncertain_days", 2)),
+        ),
+        resilience=ResilienceConfig(
+            enabled=bool(resilience_cfg.get("enabled", True)),
+            uncertain_prob_threshold=float(resilience_cfg.get("uncertain_prob_threshold", 0.50)),
+            clear_prob_threshold=float(resilience_cfg.get("clear_prob_threshold", 0.70)),
+            cautious_position_scale=float(resilience_cfg.get("cautious_position_scale", 0.70)),
+            defensive_position_scale=float(resilience_cfg.get("defensive_position_scale", 0.50)),
+            uncertain_position_scale=float(resilience_cfg.get("uncertain_position_scale", 0.50)),
+            uncertain_strategy=str(resilience_cfg.get("uncertain_strategy", "worst_case")),
+            max_switches_per_week=float(resilience_cfg.get("max_switches_per_week", 3.0)),
+            min_regime_duration_days=float(resilience_cfg.get("min_regime_duration_days", 5.0)),
+            oscillation_lookback=int(resilience_cfg.get("oscillation_lookback", 6)),
         ),
         ml=MLConfig(
             enabled=bool(ml_cfg.get("enabled", False)),

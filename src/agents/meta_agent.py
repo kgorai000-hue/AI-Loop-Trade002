@@ -15,6 +15,7 @@ from src.agents.portfolio_agent import PortfolioAgent
 from src.agents.position_agent import PositionAgent
 from src.agents.regime_agent import RegimeAgent
 from src.agents.research_agent import ResearchAgent
+from src.agents.resilience_agent import ResilienceAgent
 from src.agents.risk_agent import RiskAgent
 from src.core.agent_bus import AgentBus
 from src.core.config import AppConfig
@@ -31,6 +32,7 @@ from src.core.types import (
     PipelineStage,
     PositionAction,
     RegimeAssessment,
+    ResilienceReport,
     RiskDecision,
     RiskDecisionType,
     SymbolStatsReport,
@@ -62,6 +64,7 @@ class PipelineResult:
     position_actions: list[PositionAction] = field(default_factory=list)
     hedge_report: HedgeReport | None = None
     multi_agent_report: MultiAgentReport | None = None
+    resilience_report: ResilienceReport | None = None
 
 
 class MetaAgent:
@@ -82,6 +85,7 @@ class MetaAgent:
         self.cost_model = CostModel(config)
         self.research_agent = ResearchAgent(config, store)
         self.regime_agent = RegimeAgent(config, store)
+        self.resilience_agent = ResilienceAgent(config)
         self.portfolio_agent = PortfolioAgent(config, store)
         self.risk_agent = RiskAgent(config, connector, store)
         self.decision_agent = DecisionAgent(config, connector, store, self.risk_agent)
@@ -111,6 +115,16 @@ class MetaAgent:
 
         self.bus.shared.regime_map = regime_map
         self.bus.publish(PipelineStage.REGIME.value, "MetaAgent", regime_map)
+
+        result.resilience_report = self.resilience_agent.build_report(result.market_regime, regime_map)
+        self.resilience_agent.apply_degradation(regime_map, result.resilience_report)
+        if result.resilience_report.degradation_level > 0:
+            logger.info(
+                "ResilienceAgent: level %s scale=%.0f%% warnings=%d",
+                result.resilience_report.level_name,
+                result.resilience_report.position_scale_multiplier * 100,
+                len(result.resilience_report.warnings),
+            )
 
         if market_regime:
             logger.info(

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from enum import Enum
+from typing import Any
 
 
 class MarketType(str, Enum):
@@ -251,3 +252,23 @@ class RegimeAssessment:
     asset_correlation: float = 0.0
     detection_method: str = "rule_based"
     vol_cluster: str = ""
+    uncertain: bool = False
+    max_probability: float = 0.0
+    degradation_level: int = 0
+    health_warnings: list[str] = field(default_factory=list)
+    misjudgment_pattern: str | None = None
+    switches_per_week: float = 0.0
+    avg_regime_duration_days: float = 0.0
+    adx_oscillation: bool = False
+    uncertain_reasons: list[str] = field(default_factory=list)
+
+
+@dataclass
+class ResilienceReport:
+    degradation_level: int
+    level_name: str
+    position_scale_multiplier: float
+    data_quality_ok: bool
+    warnings: list[str] = field(default_factory=list)
+    market_health: Any | None = None
+    symbol_health: list[Any] = field(default_factory=list)
