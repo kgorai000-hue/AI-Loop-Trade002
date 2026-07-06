@@ -182,6 +182,57 @@ def main() -> int:
             if lr.strategy_report:
                 print(f"  strategy report   : {len(lr.strategy_report.splitlines())} lines")
 
+        if result.risk_control_report:
+            rc = result.risk_control_report
+            print(f"\n=== Risk Control (Lesson 15) ===")
+            print(f"  equity            : {rc.current_equity:,.0f} (peak {rc.peak_equity:,.0f})")
+            print(f"  drawdown          : {rc.drawdown_pct:.1f}% ({rc.drawdown_level})")
+            print(f"  action            : {rc.drawdown_action}")
+            print(f"  position scale    : {rc.position_scale:.0%}")
+            print(f"  total exposure    : {rc.total_exposure_pct:.1f}%")
+            print(f"  circuit breaker   : {rc.circuit_breaker_active}")
+            print(f"  new positions     : {rc.new_positions_allowed}")
+            for warning in rc.warnings[:3]:
+                print(f"  warning           : {warning}")
+
+        if result.portfolio_report:
+            pr = result.portfolio_report
+            print(f"\n=== Portfolio Construction (Lesson 16) ===")
+            print(f"  weight method     : {pr.weight_method}")
+            print(f"  portfolio vol     : {pr.portfolio_volatility:.1%}")
+            print(f"  risk leverage     : {pr.risk_leverage:.2f}x")
+            print(f"  avg correlation   : {pr.avg_correlation:.2f}")
+            if pr.shrinkage is not None:
+                print(f"  shrinkage delta   : {pr.shrinkage:.3f}")
+            for alloc in pr.allocations[:5]:
+                print(
+                    f"  {alloc.symbol}: weight={alloc.adjusted_weight:.1%} "
+                    f"vol={alloc.annualized_volatility:.1%} strength={alloc.signal_strength:.2f}"
+                )
+            for exposure in pr.factor_exposures[:4]:
+                flag = " BREACH" if exposure.breached else ""
+                print(f"  factor {exposure.factor}: {exposure.exposure:.2f}{flag}")
+
+        if result.evolution_report:
+            er = result.evolution_report
+            print(f"\n=== Online Learning / Evolution (Lesson 17) ===")
+            print(f"  mean IC           : {er.mean_ic:.3f}")
+            print(f"  projected IC 12m  : {er.projected_ic_12m:.3f}")
+            print(f"  effective lookback: {er.effective_lookback_days} days")
+            print(f"  dynamic threshold : {er.dynamic_threshold:.3f}")
+            print(f"  drift detected    : {er.drift_detected}")
+            if er.update_decision:
+                ud = er.update_decision
+                print(f"  update action     : {ud.action.value} ({ud.confidence:.0%})")
+                print(f"  reason            : {ud.reason}")
+            for state in er.strategy_states[:4]:
+                print(
+                    f"  {state.strategy}: stage={state.stage.value} "
+                    f"sharpe={state.sharpe_proxy:.2f} weight={state.capital_weight:.0%}"
+                )
+            for warning in er.warnings[:3]:
+                print(f"  warning           : {warning}")
+
         return 0
     except Exception as exc:  # noqa: BLE001
         print(f"ERROR: {exc}")

@@ -83,10 +83,22 @@ class CostConfig:
 class RiskConfig:
     max_total_exposure_pct: float
     max_single_position_pct: float
+    max_symbol_exposure_pct: float
+    max_sector_exposure_pct: float
+    max_risk_per_trade_pct: float
     stop_loss_pct: float
     take_profit_pct: float
     trailing_stop_pct: float
     use_atr_stops: bool
+    vol_stop_multiplier: float
+    drawdown_warning_pct: float
+    drawdown_stop_pct: float
+    drawdown_circuit_pct: float
+    drawdown_warning_scale: float
+    circuit_breaker_cooldown_days: int
+    circuit_breaker_target_exposure_pct: float
+    audit_enabled: bool
+    safe_mode_on_failure: bool
 
 
 @dataclass
@@ -152,6 +164,10 @@ class DecisionConfig:
     use_risk_parity: bool
     min_confidence: float
     fallback_lots: float | None
+    trade_wins: int | None
+    trade_losses: int | None
+    avg_win_pct: float | None
+    avg_loss_pct: float | None
 
 
 @dataclass
@@ -191,6 +207,47 @@ class RegimeConfig:
     adx_boundary_low: float
     adx_boundary_high: float
     post_switch_uncertain_days: int
+
+
+@dataclass
+class OnlineLearningConfig:
+    enabled: bool
+    decay_factor: float
+    learning_rate: float
+    min_update_interval_days: int
+    max_update_interval_days: int
+    psi_threshold: float
+    performance_drop_threshold: float
+    ic_viability_threshold: float
+    default_monthly_ic_decay: float
+    dynamic_threshold_k: float
+    signal_threshold_default: float
+    apply_dynamic_threshold: bool
+    accuracy_window: int
+    accuracy_warning_threshold: float
+    min_total_bars: int
+    lifecycle_incubation_sharpe_min: float
+    lifecycle_maturity_sharpe_min: float
+    lifecycle_decay_sharpe_max: float
+    correlation_crisis_threshold: float
+    sliding_window_days: int
+    retrain_interval_days: int
+
+
+@dataclass
+class PortfolioConfig:
+    enabled: bool
+    weight_method: str
+    shrinkage_method: str
+    min_bars: int
+    max_single_weight: float
+    rebalance_threshold_pct: float
+    max_notional_leverage: float
+    max_risk_leverage: float
+    correlation_penalty: float
+    correlation_high_threshold: float
+    factor_limits: dict[str, float]
+    benchmark_symbol: str
 
 
 @dataclass
@@ -301,6 +358,8 @@ class AppConfig:
     multi_agent: MultiAgentConfig
     regime: RegimeConfig
     resilience: ResilienceConfig
+    portfolio: PortfolioConfig
+    online_learning: OnlineLearningConfig
     llm_research: LLMResearchConfig
     ml: MLConfig
     trading: TradingConfig
@@ -413,6 +472,8 @@ def load_config(
     multi_agent_cfg = config_data.get("multi_agent", {})
     regime_cfg = config_data.get("regime", {})
     resilience_cfg = config_data.get("resilience", {})
+    portfolio_cfg = config_data.get("portfolio", {})
+    online_cfg = config_data.get("online_learning", {})
     llm_cfg = config_data.get("llm_research", {})
     ml_cfg = config_data.get("ml", {})
 
@@ -515,6 +576,16 @@ def load_config(
                 if decision_cfg.get("fallback_lots") is not None
                 else None
             ),
+            trade_wins=int(decision_cfg["trade_wins"]) if decision_cfg.get("trade_wins") is not None else None,
+            trade_losses=(
+                int(decision_cfg["trade_losses"]) if decision_cfg.get("trade_losses") is not None else None
+            ),
+            avg_win_pct=(
+                float(decision_cfg["avg_win_pct"]) if decision_cfg.get("avg_win_pct") is not None else None
+            ),
+            avg_loss_pct=(
+                float(decision_cfg["avg_loss_pct"]) if decision_cfg.get("avg_loss_pct") is not None else None
+            ),
         ),
         execution=ExecutionConfig(
             max_retries=int(execution_cfg.get("max_retries", 3)),
@@ -560,6 +631,46 @@ def load_config(
             max_switches_per_week=float(resilience_cfg.get("max_switches_per_week", 3.0)),
             min_regime_duration_days=float(resilience_cfg.get("min_regime_duration_days", 5.0)),
             oscillation_lookback=int(resilience_cfg.get("oscillation_lookback", 6)),
+        ),
+        portfolio=PortfolioConfig(
+            enabled=bool(portfolio_cfg.get("enabled", True)),
+            weight_method=str(portfolio_cfg.get("weight_method", "inverse_vol")),
+            shrinkage_method=str(portfolio_cfg.get("shrinkage_method", "ledoit_wolf")),
+            min_bars=int(portfolio_cfg.get("min_bars", 60)),
+            max_single_weight=float(portfolio_cfg.get("max_single_weight", 0.25)),
+            rebalance_threshold_pct=float(portfolio_cfg.get("rebalance_threshold_pct", 5.0)),
+            max_notional_leverage=float(portfolio_cfg.get("max_notional_leverage", 3.0)),
+            max_risk_leverage=float(portfolio_cfg.get("max_risk_leverage", 2.0)),
+            correlation_penalty=float(portfolio_cfg.get("correlation_penalty", 0.5)),
+            correlation_high_threshold=float(portfolio_cfg.get("correlation_high_threshold", 0.75)),
+            factor_limits={
+                str(k): float(v)
+                for k, v in (portfolio_cfg.get("factor_limits") or {}).items()
+            },
+            benchmark_symbol=str(portfolio_cfg.get("benchmark_symbol", "#USSPX500")),
+        ),
+        online_learning=OnlineLearningConfig(
+            enabled=bool(online_cfg.get("enabled", True)),
+            decay_factor=float(online_cfg.get("decay_factor", 0.95)),
+            learning_rate=float(online_cfg.get("learning_rate", 0.01)),
+            min_update_interval_days=int(online_cfg.get("min_update_interval_days", 5)),
+            max_update_interval_days=int(online_cfg.get("max_update_interval_days", 20)),
+            psi_threshold=float(online_cfg.get("psi_threshold", 0.2)),
+            performance_drop_threshold=float(online_cfg.get("performance_drop_threshold", 0.3)),
+            ic_viability_threshold=float(online_cfg.get("ic_viability_threshold", 0.03)),
+            default_monthly_ic_decay=float(online_cfg.get("default_monthly_ic_decay", 0.05)),
+            dynamic_threshold_k=float(online_cfg.get("dynamic_threshold_k", 1.5)),
+            signal_threshold_default=float(online_cfg.get("signal_threshold_default", 0.5)),
+            apply_dynamic_threshold=bool(online_cfg.get("apply_dynamic_threshold", False)),
+            accuracy_window=int(online_cfg.get("accuracy_window", 5)),
+            accuracy_warning_threshold=float(online_cfg.get("accuracy_warning_threshold", 0.5)),
+            min_total_bars=int(online_cfg.get("min_total_bars", 120)),
+            lifecycle_incubation_sharpe_min=float(online_cfg.get("lifecycle_incubation_sharpe_min", 1.0)),
+            lifecycle_maturity_sharpe_min=float(online_cfg.get("lifecycle_maturity_sharpe_min", 1.5)),
+            lifecycle_decay_sharpe_max=float(online_cfg.get("lifecycle_decay_sharpe_max", 0.8)),
+            correlation_crisis_threshold=float(online_cfg.get("correlation_crisis_threshold", 0.75)),
+            sliding_window_days=int(online_cfg.get("sliding_window_days", 252)),
+            retrain_interval_days=int(online_cfg.get("retrain_interval_days", 20)),
         ),
         llm_research=LLMResearchConfig(
             enabled=bool(llm_cfg.get("enabled", False)),
@@ -607,10 +718,24 @@ def load_config(
         risk=RiskConfig(
             max_total_exposure_pct=float(risk_cfg.get("max_total_exposure_pct", 60.0)),
             max_single_position_pct=float(risk_cfg.get("max_single_position_pct", 10.0)),
+            max_symbol_exposure_pct=float(risk_cfg.get("max_symbol_exposure_pct", 20.0)),
+            max_sector_exposure_pct=float(risk_cfg.get("max_sector_exposure_pct", 30.0)),
+            max_risk_per_trade_pct=float(risk_cfg.get("max_risk_per_trade_pct", 1.0)),
             stop_loss_pct=float(risk_cfg.get("stop_loss_pct", 2.0)),
             take_profit_pct=float(risk_cfg.get("take_profit_pct", 5.0)),
             trailing_stop_pct=float(risk_cfg.get("trailing_stop_pct", 3.0)),
             use_atr_stops=bool(risk_cfg.get("use_atr_stops", True)),
+            vol_stop_multiplier=float(risk_cfg.get("vol_stop_multiplier", 2.5)),
+            drawdown_warning_pct=float(risk_cfg.get("drawdown_warning_pct", 5.0)),
+            drawdown_stop_pct=float(risk_cfg.get("drawdown_stop_pct", 10.0)),
+            drawdown_circuit_pct=float(risk_cfg.get("drawdown_circuit_pct", 15.0)),
+            drawdown_warning_scale=float(risk_cfg.get("drawdown_warning_scale", 0.7)),
+            circuit_breaker_cooldown_days=int(risk_cfg.get("circuit_breaker_cooldown_days", 5)),
+            circuit_breaker_target_exposure_pct=float(
+                risk_cfg.get("circuit_breaker_target_exposure_pct", 30.0)
+            ),
+            audit_enabled=bool(risk_cfg.get("audit_enabled", True)),
+            safe_mode_on_failure=bool(risk_cfg.get("safe_mode_on_failure", True)),
         ),
         stats=StatsConfig(
             analysis_timeframe=str(stats_cfg.get("analysis_timeframe", "D1")),

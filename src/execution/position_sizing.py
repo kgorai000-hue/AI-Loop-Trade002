@@ -3,6 +3,9 @@ from __future__ import annotations
 import math
 
 
+from src.risk.kelly import bayesian_kelly, kelly_sample_discount
+
+
 def half_kelly(win_rate: float, reward_risk_ratio: float) -> float:
     """Half-Kelly position cap as fraction of equity (Lesson 10.3)."""
     if reward_risk_ratio <= 0:
@@ -38,6 +41,37 @@ def risk_parity_weights(volatilities: dict[str, float]) -> dict[str, float]:
     return {symbol: weight / total for symbol, weight in inv_vols.items()}
 
 
+def conservative_kelly_cap(
+    *,
+    win_rate: float,
+    reward_risk_ratio: float,
+    trade_wins: int | None = None,
+    trade_losses: int | None = None,
+    avg_win_pct: float | None = None,
+    avg_loss_pct: float | None = None,
+) -> tuple[float, str]:
+    """Return position cap fraction and sizing method label (Lesson 15.2)."""
+    if (
+        trade_wins is not None
+        and trade_losses is not None
+        and avg_win_pct is not None
+        and avg_loss_pct is not None
+        and (trade_wins + trade_losses) >= 30
+    ):
+        result = bayesian_kelly(
+            trade_wins,
+            trade_losses,
+            avg_win_pct,
+            avg_loss_pct,
+            apply_half_kelly=True,
+        )
+        discount = kelly_sample_discount(int(result["sample_size"]))
+        cap = float(result["recommendation"]) * discount
+        return max(0.0, cap), "bayesian_kelly"
+
+    return half_kelly(win_rate, reward_risk_ratio), "half_kelly"
+
+
 def hybrid_position_pct(
     *,
     win_rate: float,
@@ -49,9 +83,20 @@ def hybrid_position_pct(
     max_single_pct: float,
     remaining_exposure_pct: float,
     portfolio_weight: float = 1.0,
+    trade_wins: int | None = None,
+    trade_losses: int | None = None,
+    avg_win_pct: float | None = None,
+    avg_loss_pct: float | None = None,
 ) -> tuple[float, dict[str, float]]:
     """Return final position fraction and sizing breakdown."""
-    kelly_cap = half_kelly(win_rate, reward_risk_ratio)
+    kelly_cap, kelly_method = conservative_kelly_cap(
+        win_rate=win_rate,
+        reward_risk_ratio=reward_risk_ratio,
+        trade_wins=trade_wins,
+        trade_losses=trade_losses,
+        avg_win_pct=avg_win_pct,
+        avg_loss_pct=avg_loss_pct,
+    )
     van_tharp = van_tharp_cap_pct(equity, risk_pct, stop_loss_distance, price)
     hard_cap = max(0.0, max_single_pct / 100.0)
     remaining = max(0.0, remaining_exposure_pct / 100.0)
@@ -61,6 +106,7 @@ def hybrid_position_pct(
 
     breakdown = {
         "half_kelly_cap_pct": kelly_cap * 100,
+        "kelly_method": kelly_method,
         "van_tharp_cap_pct": van_tharp * 100,
         "hard_cap_pct": hard_cap * 100,
         "remaining_exposure_pct": remaining * 100,

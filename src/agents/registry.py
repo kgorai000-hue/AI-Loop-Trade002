@@ -42,6 +42,18 @@ def standard_agent_registry() -> list[AgentSpec]:
             metric="IC, IR, directional accuracy",
         ),
         AgentSpec(
+            role=AgentRole.SIGNAL,
+            name="PortfolioConstructionAgent",
+            responsibilities=[
+                "weight allocation",
+                "covariance shrinkage",
+                "factor exposure monitoring",
+                "leverage control",
+            ],
+            not_responsible=["signal generation", "risk veto", "execution"],
+            metric="risk contribution balance, factor limits",
+        ),
+        AgentSpec(
             role=AgentRole.DECISION,
             name="DecisionAgent",
             responsibilities=["prediction to sized orders", "position sizing"],
@@ -49,9 +61,27 @@ def standard_agent_registry() -> list[AgentSpec]:
             metric="sizing quality",
         ),
         AgentSpec(
+            role=AgentRole.RESEARCH,
+            name="EvolutionAgent",
+            responsibilities=[
+                "concept drift detection",
+                "update scheduling",
+                "strategy lifecycle",
+                "dynamic signal thresholds",
+            ],
+            not_responsible=["order execution", "risk veto"],
+            metric="IC decay, drift alerts",
+        ),
+        AgentSpec(
             role=AgentRole.RISK,
             name="RiskAgent",
-            responsibilities=["order review", "veto power", "stop-loss distance"],
+            responsibilities=[
+                "order review",
+                "veto power",
+                "drawdown circuit breaker",
+                "position/symbol/sector limits",
+                "audit logging",
+            ],
             not_responsible=["signal quality"],
             metric="max drawdown, VaR",
         ),

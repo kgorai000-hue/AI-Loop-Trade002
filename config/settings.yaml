@@ -65,10 +65,23 @@ costs:
 risk:
   max_total_exposure_pct: 60.0
   max_single_position_pct: 10.0
+  max_symbol_exposure_pct: 20.0
+  max_sector_exposure_pct: 30.0
+  max_risk_per_trade_pct: 1.0
   stop_loss_pct: 2.0
   take_profit_pct: 5.0
   trailing_stop_pct: 3.0
   use_atr_stops: true
+  vol_stop_multiplier: 2.5
+  # Lesson 15: 3-tier drawdown control (warning / stop / circuit breaker)
+  drawdown_warning_pct: 5.0
+  drawdown_stop_pct: 10.0
+  drawdown_circuit_pct: 15.0
+  drawdown_warning_scale: 0.7
+  circuit_breaker_cooldown_days: 5
+  circuit_breaker_target_exposure_pct: 30.0
+  audit_enabled: true
+  safe_mode_on_failure: true
 
 logging:
   level: INFO
@@ -179,6 +192,11 @@ decision:
   use_risk_parity: true
   min_confidence: 0.1
   fallback_lots: null
+  # Optional Bayesian Kelly inputs (Lesson 15.2)
+  trade_wins: null
+  trade_losses: null
+  avg_win_pct: null
+  avg_loss_pct: null
 
 execution:
   max_retries: 3
@@ -227,6 +245,49 @@ resilience:
   max_switches_per_week: 3
   min_regime_duration_days: 5
   oscillation_lookback: 6
+
+# Lesson 16: ポートフォリオ構築とエクスポージャー管理
+portfolio:
+  enabled: true
+  weight_method: inverse_vol
+  shrinkage_method: ledoit_wolf
+  min_bars: 60
+  max_single_weight: 0.25
+  rebalance_threshold_pct: 5.0
+  max_notional_leverage: 3.0
+  max_risk_leverage: 2.0
+  correlation_penalty: 0.5
+  correlation_high_threshold: 0.75
+  benchmark_symbol: "#USSPX500"
+  factor_limits:
+    market_beta: 1.2
+    indices: 0.6
+    commodities: 0.5
+    forex: 0.4
+
+# Lesson 17: オンライン学習と戦略進化（Drift検出、動的閾値、ライフサイクル）
+online_learning:
+  enabled: true
+  decay_factor: 0.95
+  learning_rate: 0.01
+  min_update_interval_days: 5
+  max_update_interval_days: 20
+  psi_threshold: 0.2
+  performance_drop_threshold: 0.3
+  ic_viability_threshold: 0.03
+  default_monthly_ic_decay: 0.05
+  dynamic_threshold_k: 1.5
+  signal_threshold_default: 0.5
+  apply_dynamic_threshold: false
+  accuracy_window: 5
+  accuracy_warning_threshold: 0.5
+  min_total_bars: 120
+  lifecycle_incubation_sharpe_min: 1.0
+  lifecycle_maturity_sharpe_min: 1.5
+  lifecycle_decay_sharpe_max: 0.8
+  correlation_crisis_threshold: 0.75
+  sliding_window_days: 252
+  retrain_interval_days: 20
 
 # Lesson 14: LLM 研究レイヤー（センチメント・監査ログ・レポートのみ、実行パスには入らない）
 llm_research:

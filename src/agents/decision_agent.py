@@ -72,11 +72,17 @@ class DecisionAgent:
             return self._zero_signals(signals, "total exposure limit reached")
 
         vol_map = {signal.symbol: self._annualized_vol(signal.symbol) for signal in signals}
-        portfolio_weights = (
-            risk_parity_weights(vol_map)
-            if self.decision.use_risk_parity
-            else {signal.symbol: 1.0 / len(signals) for signal in signals}
-        )
+        portfolio_weights = {
+            signal.symbol: signal.portfolio_weight
+            for signal in signals
+            if signal.portfolio_weight is not None
+        }
+        if portfolio_weights:
+            weight_values = portfolio_weights
+        elif self.decision.use_risk_parity:
+            weight_values = risk_parity_weights(vol_map)
+        else:
+            weight_values = {signal.symbol: 1.0 / len(signals) for signal in signals}
 
         decided: list[TradeSignal] = []
         reports: list[DecisionReport] = []
@@ -122,7 +128,7 @@ class DecisionAgent:
                         half_kelly_cap_pct=0.0,
                         van_tharp_cap_pct=0.0,
                         hard_cap_pct=self.risk.max_single_position_pct,
-                        portfolio_weight_pct=portfolio_weights.get(signal.symbol, 0.0) * 100,
+                        portfolio_weight_pct=weight_values.get(signal.symbol, 0.0) * 100,
                         final_position_pct=0.0,
                         requested_lots=0.0,
                         reason="missing price data",
@@ -141,7 +147,11 @@ class DecisionAgent:
                 price=price,
                 max_single_pct=self.risk.max_single_position_pct,
                 remaining_exposure_pct=remaining_for_trade,
-                portfolio_weight=portfolio_weights.get(signal.symbol, 1.0 / len(signals)),
+                portfolio_weight=weight_values.get(signal.symbol, 1.0 / len(signals)),
+                trade_wins=self.decision.trade_wins,
+                trade_losses=self.decision.trade_losses,
+                avg_win_pct=self.decision.avg_win_pct,
+                avg_loss_pct=self.decision.avg_loss_pct,
             )
 
             position_pct *= confidence
@@ -161,7 +171,8 @@ class DecisionAgent:
                 lots = self._fallback_lots(signal)
 
             reason = (
-                f"hybrid sizing: kelly={breakdown['half_kelly_cap_pct']:.1f}% "
+                f"hybrid sizing ({breakdown.get('kelly_method', 'half_kelly')}): "
+                f"kelly={breakdown['half_kelly_cap_pct']:.1f}% "
                 f"van_tharp={breakdown['van_tharp_cap_pct']:.1f}% "
                 f"hard={breakdown['hard_cap_pct']:.1f}% "
                 f"rp_weight={breakdown['portfolio_weight_pct']:.1f}% "
@@ -212,20 +223,10 @@ class DecisionAgent:
         )
 
     def _stop_distance(self, symbol: str, side: SignalSide) -> float:
-        if self.risk.use_atr_stops:
-            atr_stop = self.risk_agent.get_atr_stop_distance(symbol)
-            if atr_stop is not None and atr_stop > 0:
-                return atr_stop
-
-        bars = self.store.get_recent_bars(
-            symbol,
-            self.config.stats.signal_timeframe,
-            5,
-        )
-        if not bars:
-            return 1.0
-        price = float(bars[-1]["close"])
-        return price * (self.risk.stop_loss_pct / 100.0)
+        distance = self.risk_agent.get_stop_distance(symbol)
+        if distance > 0:
+            return distance
+        return 1.0
 
     def _latest_price(self, symbol: str, side: SignalSide) -> float:
         try:
@@ -313,4 +314,5 @@ class DecisionAgent:
             predicted_return=predicted_return if predicted_return is not None else signal.predicted_return,
             confidence=confidence if confidence is not None else signal.confidence,
             requested_lots=requested_lots if requested_lots is not None else signal.requested_lots,
+            portfolio_weight=signal.portfolio_weight,
         )

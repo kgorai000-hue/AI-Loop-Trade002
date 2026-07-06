@@ -97,6 +97,7 @@ class TradeSignal:
     predicted_return: float | None = None
     confidence: float | None = None
     requested_lots: float | None = None
+    portfolio_weight: float | None = None
 
 
 @dataclass
@@ -177,6 +178,9 @@ class RiskDecision:
     decision: RiskDecisionType
     approved_lots: float
     reason: str
+    drawdown_level: str = "normal"
+    stop_distance: float | None = None
+    audit_id: int | None = None
 
 
 @dataclass

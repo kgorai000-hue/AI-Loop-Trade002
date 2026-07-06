@@ -12,6 +12,8 @@ from src.agents.execution_agent import ExecutionAgent
 from src.agents.hedging_agent import HedgeReport, HedgingAgent
 from src.agents.llm_research_agent import LLMResearchAgent
 from src.agents.monitor_agent import MonitorAgent
+from src.agents.evolution_agent import EvolutionAgent
+from src.agents.portfolio_construction_agent import PortfolioConstructionAgent
 from src.agents.portfolio_agent import PortfolioAgent
 from src.agents.position_agent import PositionAgent
 from src.agents.regime_agent import RegimeAgent
@@ -40,6 +42,9 @@ from src.core.types import (
     TradeSignal,
 )
 from src.llm_research.types import LLMResearchReport
+from src.online.types import EvolutionReport
+from src.portfolio.types import PortfolioReport
+from src.risk.types import RiskControlReport
 from src.data.store import OHLCVStore
 from src.execution.cost_model import CostModel
 from src.execution.exceptions import ExecutionError
@@ -68,6 +73,9 @@ class PipelineResult:
     multi_agent_report: MultiAgentReport | None = None
     resilience_report: ResilienceReport | None = None
     llm_research_report: LLMResearchReport | None = None
+    risk_control_report: RiskControlReport | None = None
+    portfolio_report: PortfolioReport | None = None
+    evolution_report: EvolutionReport | None = None
 
 
 class MetaAgent:
@@ -90,6 +98,8 @@ class MetaAgent:
         self.regime_agent = RegimeAgent(config, store)
         self.resilience_agent = ResilienceAgent(config)
         self.portfolio_agent = PortfolioAgent(config, store)
+        self.portfolio_construction_agent = PortfolioConstructionAgent(config, store)
+        self.evolution_agent = EvolutionAgent(config)
         self.risk_agent = RiskAgent(config, connector, store)
         self.decision_agent = DecisionAgent(config, connector, store, self.risk_agent)
         self.execution_agent = ExecutionAgent(config, connector, self.cost_model)
@@ -122,6 +132,25 @@ class MetaAgent:
 
         result.resilience_report = self.resilience_agent.build_report(result.market_regime, regime_map)
         self.resilience_agent.apply_degradation(regime_map, result.resilience_report)
+
+        result.risk_control_report = self._safe_call(
+            "RiskAgent",
+            self.risk_agent.assess_account,
+            default=None,
+        )
+        if result.risk_control_report:
+            rc = result.risk_control_report
+            if rc.drawdown_level != "normal":
+                logger.warning(
+                    "RiskAgent drawdown %s: %.1f%% action=%s scale=%.0f%%",
+                    rc.drawdown_level,
+                    rc.drawdown_pct,
+                    rc.drawdown_action,
+                    rc.position_scale * 100,
+                )
+            if rc.circuit_breaker_active:
+                logger.critical("RiskAgent circuit breaker active")
+
         if result.resilience_report.degradation_level > 0:
             logger.info(
                 "ResilienceAgent: level %s scale=%.0f%% warnings=%d",
@@ -176,9 +205,47 @@ class MetaAgent:
         )
         arbitration_notes.extend(conflict_notes)
 
+        state = self.decision_agent.build_state()
+        benchmark_vol = 0.15
+        for report in result.research_reports:
+            if report.symbol == self.config.portfolio.benchmark_symbol:
+                benchmark_vol = max(report.annualized_volatility, 0.05)
+                break
+
+        construction_result = self._safe_call(
+            "PortfolioConstructionAgent",
+            lambda: self.portfolio_construction_agent.allocate(
+                resolved_signals,
+                result.research_reports,
+                equity=state.equity,
+                benchmark_vol=benchmark_vol,
+            ),
+            default=(resolved_signals, None),
+        )
+        if construction_result:
+            resolved_signals, portfolio_report = construction_result
+            result.portfolio_report = portfolio_report
+            if portfolio_report and portfolio_report.warnings:
+                for warning in portfolio_report.warnings[:3]:
+                    logger.warning("PortfolioConstruction: %s", warning)
+
+        result.evolution_report = self._safe_call(
+            "EvolutionAgent",
+            lambda: self.evolution_agent.assess(
+                result.research_reports,
+                resolved_signals,
+                result.portfolio_report,
+            ),
+            default=None,
+        )
+        if result.evolution_report and self.config.online_learning.apply_dynamic_threshold:
+            resolved_signals = self.evolution_agent.apply_signal_adaptation(
+                resolved_signals,
+                result.evolution_report,
+            )
+
         if ArbitrationMode(self.ma.arbitration_mode) == ArbitrationMode.VOTING:
             voted: list[TradeSignal] = []
-            state = self.decision_agent.build_state()
             self.bus.shared.equity = state.equity
             self.bus.shared.exposure_pct = state.current_exposure_pct
             self.bus.shared.open_position_lots = state.open_position_lots
