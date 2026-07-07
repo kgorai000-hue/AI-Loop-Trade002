@@ -6,6 +6,7 @@ from src.core.config import load_config
 from src.core.types import SignalSide, StrategyKind, TradeSignal
 from src.execution.simulator import ConservativeExecutionSimulator
 from src.market.symbol_info import MarketSymbolInfo, MarketType
+from src.features.indicators import latest_atr_from_bars
 from src.trading_log.recorder import TradeLogRecorder
 from src.trading_log.store import LiveTradeLogStore
 from src.trading_log.types import (
@@ -214,5 +215,5 @@ def test_atr_from_bars() -> None:
             }
         )
 
-    atr = TradeLogRecorder.atr_from_bars(bars, atr_period=14)
+    atr = latest_atr_from_bars(bars, atr_period=14)
     assert atr > 0.0

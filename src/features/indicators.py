@@ -287,3 +287,13 @@ def bars_to_arrays(bars: list[dict]) -> tuple[np.ndarray, np.ndarray, np.ndarray
     closes = np.array([float(b["close"]) for b in bars], dtype=float)
     volumes = np.array([float(b.get("tick_volume", b.get("volume", 0))) for b in bars], dtype=float)
     return opens, highs, lows, closes, volumes
+
+
+def latest_atr_from_bars(bars: list[dict], atr_period: int = 14) -> float:
+    """Latest ATR from OHLCV bar dicts (shared by trade log and pipeline)."""
+    if len(bars) < atr_period + 2:
+        return 0.0
+    _, highs, lows, closes, _ = bars_to_arrays(bars)
+    atr = compute_atr(highs, lows, closes, atr_period)
+    val = atr[-1]
+    return float(val) if np.isfinite(val) else 0.0

@@ -2,8 +2,8 @@ from __future__ import annotations
 
 from src.core.config import load_config
 from src.survival.catalog import DEATH_MODES, DIAGNOSTIC_ORDER
-from src.survival.diagnostics import SurvivalContext, SurvivalDiagnostics
-from src.survival.types import DeathModeStatus, SurvivalReport
+from src.survival.diagnostics import SurvivalDiagnostics
+from src.survival.types import SurvivalContext, SurvivalReport
 
 
 def test_death_mode_catalog_has_twelve_modes() -> None:

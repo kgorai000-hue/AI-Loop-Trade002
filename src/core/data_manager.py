@@ -5,7 +5,7 @@ import numpy as np
 from src.core.config import AppConfig
 from src.data.quality import check_data_quality
 from src.data.store import BarRecord, OHLCVStore
-from src.features.indicators import compute_indicators, sma
+from src.features.indicators import compute_indicators, latest_atr_from_bars, sma
 from src.stats.returns import log_returns
 from src.stats.risk import volatility
 
@@ -80,7 +80,7 @@ class DataManager:
             "close": float(closes[idx]),
             "rsi": float(ind["rsi"][idx]) if not np.isnan(ind["rsi"][idx]) else 50.0,
             "adx": float(ind["adx"][idx]) if not np.isnan(ind["adx"][idx]) else 20.0,
-            "atr": float(ind["atr"][idx]) if not np.isnan(ind["atr"][idx]) else 0.0,
+            "atr": latest_atr_from_bars(raw, self.config.indicators.atr_period),
             "volatility": ann_vol,
             "sma_20": float(sma20[idx]) if not np.isnan(sma20[idx]) else float(closes[idx]),
             "sma_50": float(sma50[idx]) if idx >= 49 and not np.isnan(sma50[idx]) else float(closes[idx]),

@@ -183,34 +183,3 @@ class TradeLogRecorder:
             predicted_return=predicted,
             strategy=signal.strategy.value,
         )
-
-    @staticmethod
-    def atr_from_bars(bars: list[dict], atr_period: int) -> float:
-        if len(bars) < atr_period + 2:
-            return 0.0
-
-        import numpy as np
-
-        from src.features.indicators import compute_indicators
-
-        opens = np.array([float(b["open"]) for b in bars])
-        highs = np.array([float(b["high"]) for b in bars])
-        lows = np.array([float(b["low"]) for b in bars])
-        closes = np.array([float(b["close"]) for b in bars])
-        volumes = np.array([float(b.get("tick_volume", 0)) for b in bars])
-        ind = compute_indicators(
-            opens,
-            highs,
-            lows,
-            closes,
-            volumes,
-            macd_fast=12,
-            macd_slow=26,
-            macd_signal=9,
-            rsi_period=14,
-            bb_period=20,
-            atr_period=atr_period,
-            adx_period=14,
-        )
-        val = ind["atr"][-1]
-        return float(val) if not np.isnan(val) else 0.0

@@ -13,6 +13,7 @@ from src.core.mt5_connector import MT5Connector
 from src.data.store import OHLCVStore
 from src.survival.catalog import DEATH_MODES, DIAGNOSTIC_ORDER
 from src.survival.diagnostics import SurvivalDiagnostics
+from src.survival.reporting import print_survival_report
 
 
 def print_lesson_content() -> None:
@@ -56,26 +57,7 @@ def main() -> int:
     if connected:
         connector.shutdown()
 
-    print("\n=== Live Diagnostic (reads existing modules) ===")
-    status = "HEALTHY" if report.overall_healthy else "ATTENTION"
-    print(f"  overall           : {status}")
-    print(f"  failed modes      : {len(report.failed_modes)}")
-
-    print("\n=== Mode Status (diagnostic order) ===")
-    for mode in report.modes:
-        flag = "OK" if mode.healthy else "FAIL"
-        info = next(m for m in DEATH_MODES if m.mode_id == mode.mode_id)
-        print(f"  [{flag:4}] #{mode.mode_id:2} {info.name_ja:16} | {mode.detail}")
-
-    print("\n=== Weekly Health Checklist ===")
-    for item in report.weekly_checklist:
-        flag = "OK" if item.passed else "FAIL"
-        print(f"  [{flag:4}] {item.name:40} | {item.detail}")
-
-    if report.warnings:
-        print("\n=== Warnings ===")
-        for warning in report.warnings[:8]:
-            print(f"  - {warning}")
+    print_survival_report(report)
 
     return 1 if report.failed_modes else 0
 

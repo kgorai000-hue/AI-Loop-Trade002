@@ -13,6 +13,7 @@ from src.agents.pipeline import TradingPipeline
 from src.core.config import load_config
 from src.core.mt5_connector import MT5Connector
 from src.data.store import OHLCVStore
+from src.survival.reporting import print_survival_report
 
 
 def setup_logging(level: str) -> None:
@@ -292,18 +293,7 @@ def main() -> int:
                 print(f"  warning           : {warning}")
 
         if result.survival_report:
-            sr = result.survival_report
-            print(f"\n=== Appendix B Survival Diagnostic ===")
-            print(f"  overall healthy   : {sr.overall_healthy}")
-            print(f"  failed modes      : {len(sr.failed_modes)}")
-            for mode in sr.modes:
-                if not mode.healthy:
-                    print(f"  FAIL #{mode.mode_id} {mode.name}: {mode.detail}")
-            failed_weekly = [w for w in sr.weekly_checklist if not w.passed]
-            if failed_weekly:
-                print(f"  weekly failures   : {len(failed_weekly)}")
-                for item in failed_weekly[:3]:
-                    print(f"    - {item.name}: {item.detail}")
+            print_survival_report(result.survival_report, compact=True)
 
         return 0
     except Exception as exc:  # noqa: BLE001

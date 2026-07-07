@@ -57,7 +57,7 @@ from src.market.symbol_info import fetch_market_symbol_info
 from src.ops.logging import new_trace_id
 from src.stats.returns import log_returns
 from src.stats.risk import volatility
-from src.trading_log.recorder import TradeLogRecorder
+from src.features.indicators import latest_atr_from_bars
 from src.trading_log.types import TradeLogSummary
 from src.survival.diagnostics import SurvivalDiagnostics
 from src.survival.types import SurvivalReport
@@ -333,7 +333,7 @@ class MetaAgent:
             rets = log_returns(closes)
             daily_vol = volatility(rets, annualize=False) if len(rets) else 0.02
 
-            atr = TradeLogRecorder.atr_from_bars(bars, self.config.indicators.atr_period)
+            atr = latest_atr_from_bars(bars, self.config.indicators.atr_period)
 
             if self.config.costs.enabled:
                 tradability = self._safe_call(
