@@ -291,6 +291,20 @@ def main() -> int:
             for warning in op.warnings[:3]:
                 print(f"  warning           : {warning}")
 
+        if result.survival_report:
+            sr = result.survival_report
+            print(f"\n=== Appendix B Survival Diagnostic ===")
+            print(f"  overall healthy   : {sr.overall_healthy}")
+            print(f"  failed modes      : {len(sr.failed_modes)}")
+            for mode in sr.modes:
+                if not mode.healthy:
+                    print(f"  FAIL #{mode.mode_id} {mode.name}: {mode.detail}")
+            failed_weekly = [w for w in sr.weekly_checklist if not w.passed]
+            if failed_weekly:
+                print(f"  weekly failures   : {len(failed_weekly)}")
+                for item in failed_weekly[:3]:
+                    print(f"    - {item.name}: {item.detail}")
+
         return 0
     except Exception as exc:  # noqa: BLE001
         print(f"ERROR: {exc}")

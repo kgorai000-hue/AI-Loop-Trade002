@@ -8,15 +8,21 @@ from src.extensions.distributed import (
     ServiceBoundary,
 )
 from src.extensions.hft import LatencyBudget, MicrostructureAnalyzer, OrderBookSnapshot
+from src.extensions.human_intervention import HumanInterventionLog, InterventionRecord
+from src.extensions.regulatory import RegulatoryFlag, RegulatoryMonitor
 
 __all__ = [
     "EXTRACTION_CRITERIA",
     "AgentServiceSpec",
     "AltDataEvent",
     "AltDataProvider",
+    "HumanInterventionLog",
+    "InterventionRecord",
     "LatencyBudget",
     "MicrostructureAnalyzer",
     "OrderBookSnapshot",
+    "RegulatoryFlag",
+    "RegulatoryMonitor",
     "RemoteAgentStub",
     "ServiceBoundary",
 ]

@@ -59,6 +59,8 @@ from src.stats.returns import log_returns
 from src.stats.risk import volatility
 from src.trading_log.recorder import TradeLogRecorder
 from src.trading_log.types import TradeLogSummary
+from src.survival.diagnostics import SurvivalDiagnostics
+from src.survival.types import SurvivalReport
 
 logger = logging.getLogger(__name__)
 
@@ -87,6 +89,7 @@ class PipelineResult:
     cost_report: CostPipelineReport | None = None
     execution_report: ExecutionPipelineReport | None = None
     trade_log_report: TradeLogSummary | None = None
+    survival_report: SurvivalReport | None = None
     ops_report: OpsReport | None = None
 
 
@@ -441,6 +444,16 @@ class MetaAgent:
                 result.ops_report.session_phase,
                 result.ops_report.critical_count,
             )
+
+        result.survival_report = self._safe_call(
+            "SurvivalDiagnostics",
+            lambda: SurvivalDiagnostics(self.config).assess(
+                connector=self.connector,
+                store=self.store,
+                pipeline=result,
+            ),
+            default=None,
+        )
 
         return result
 

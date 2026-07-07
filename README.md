@@ -1,6 +1,6 @@
 # MT5 Multi-Agent Trading System
 
-Modular monolith quantitative trading system built from [AI Quantitative Trading: Zero to One](https://waylandz.com/quant-book-ja/) (Lessons 1-22 + Appendix A).
+Modular monolith quantitative trading system built from [AI Quantitative Trading: Zero to One](https://waylandz.com/quant-book-ja/) (Lessons 1-22 + Appendices A-B).
 
 Single Python process orchestrating specialized agents: regime detection, signal generation, portfolio construction, risk control, cost estimation, execution simulation, production operations monitoring, and **Appendix A live trade logging** (order → fill → metrics closed loop).
 
@@ -48,6 +48,7 @@ src/
   system/                   # Integration, architecture, lifecycle
   execution/                # Cost models, simulator, telemetry
   trading_log/              # Appendix A: order/fill/metrics persistence
+  survival/                 # Appendix B: 12 death modes diagnostic aggregation
   ops/                      # Production monitoring and alerts
   extensions/               # Future stubs (HFT, alt data, distributed) - L22
 scripts/                    # Reports and validation tools
@@ -84,6 +85,7 @@ All agents communicate via typed dataclasses in one process (modular monolith). 
 | `scripts/project_report.py` | Lesson 21 report |
 | `scripts/course_summary.py` | Lesson 22 course summary |
 | `scripts/trade_log_report.py` | Appendix A trade log checklist + summary |
+| `scripts/death_modes_report.py` | Appendix B death modes diagnostic + weekly checklist |
 
 ## Future Extensions (Lesson 22.4)
 
