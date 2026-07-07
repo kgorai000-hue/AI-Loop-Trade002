@@ -263,6 +263,16 @@ def main() -> int:
             for warning in er.warnings[:3]:
                 print(f"  warning           : {warning}")
 
+        if result.trade_log_report:
+            tl = result.trade_log_report
+            print(f"\n=== Appendix A Trade Log ===")
+            print(f"  orders (sample)   : {tl.order_count}")
+            print(f"  total fills       : {tl.fill_count}")
+            print(f"  avg slippage      : {tl.avg_slippage_pct:.4f}%")
+            print(f"  avg fill ratio    : {tl.avg_fill_ratio:.0%}")
+            print(f"  avg latency       : {tl.avg_latency_ms:.0f} ms")
+            print(f"  total commission  : {tl.total_commission:.2f} JPY")
+
         if result.ops_report:
             op = result.ops_report
             print(f"\n=== Production Operations (Lesson 20) ===")

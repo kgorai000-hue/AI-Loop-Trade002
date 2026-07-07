@@ -19,7 +19,7 @@ from src.execution.order_router import route_order
 from src.execution.simulator import ConservativeExecutionSimulator
 from src.execution.telemetry import ExecutionTelemetryStore, new_record_id
 from src.market.symbol_info import MarketSymbolInfo
-from src.market.symbol_registry import SymbolRegistry
+from src.trading_log.recorder import TradeLogRecorder
 
 logger = logging.getLogger(__name__)
 
@@ -35,6 +35,7 @@ class ExecutionAgent:
         self.simulator = ConservativeExecutionSimulator(config)
         self.symbol_registry = SymbolRegistry(config)
         self.telemetry = ExecutionTelemetryStore(self.execution_cfg.telemetry_db_path)
+        self.trade_log = TradeLogRecorder(config) if config.trade_log.enabled else None
         self._consecutive_failures = 0
         self._circuit_open = False
 
@@ -83,6 +84,10 @@ class ExecutionAgent:
         symbol_info: MarketSymbolInfo | None = None,
         daily_volatility: float = 0.02,
         child_lots: list[float] | None = None,
+        signal: TradeSignal | None = None,
+        recent_bars: list[dict] | None = None,
+        atr: float = 0.0,
+        trace_id: str | None = None,
     ) -> ExecutionPlan:
         if self._circuit_open:
             raise OrderRejectedError(
@@ -103,7 +108,16 @@ class ExecutionAgent:
                 )
 
         if self.config.trading.dry_run:
-            return self._execute_dry_run(plan, symbol_info, daily_volatility, child_lots)
+            return self._execute_dry_run(
+                plan,
+                symbol_info,
+                daily_volatility,
+                child_lots,
+                signal=signal,
+                recent_bars=recent_bars,
+                atr=atr,
+                trace_id=trace_id,
+            )
 
         attempts: list[ExecutionAttempt] = []
         last_error: ExecutionError | None = None
@@ -148,6 +162,11 @@ class ExecutionAgent:
         symbol_info: MarketSymbolInfo | None,
         daily_volatility: float,
         child_lots: list[float] | None,
+        *,
+        signal: TradeSignal | None = None,
+        recent_bars: list[dict] | None = None,
+        atr: float = 0.0,
+        trace_id: str | None = None,
     ) -> ExecutionPlan:
         if not self.execution_cfg.enabled or symbol_info is None:
             logger.info("[DRY RUN] %s %s %.2f lots | %s", plan.side.value.upper(), plan.symbol, plan.lots, plan.reason)
@@ -198,6 +217,24 @@ class ExecutionAgent:
                 )
             )
 
+        if self.trade_log is not None and symbol_info is not None:
+            order_id = self.trade_log.record_execution(
+                plan_symbol=plan.symbol,
+                plan_side=plan.side.value,
+                plan_order_type=plan.order_type,
+                plan_lots=plan.lots,
+                plan_dry_run=plan.dry_run,
+                expected_price=plan.expected_price,
+                simulated=simulated,
+                symbol_info=symbol_info,
+                commission_jpy=plan.estimated_cost_jpy,
+                signal=signal,
+                trace_id=trace_id,
+                recent_bars=recent_bars,
+                atr=atr,
+            )
+            plan.execution_record_id = order_id
+
         logger.info(
             "[DRY RUN] %s %s req=%.2f fill=%.2f @ %.5f slip=%.3f%% latency=%.0fms | %s",
             plan.side.value.upper(),
@@ -216,3 +253,8 @@ class ExecutionAgent:
 
     def summarize_telemetry(self, limit: int = 50):
         return self.telemetry.summarize(limit)
+
+    def summarize_trade_log(self, limit: int = 50):
+        if self.trade_log is None:
+            return None
+        return self.trade_log.store.summarize(limit)

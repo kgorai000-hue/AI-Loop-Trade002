@@ -231,6 +231,13 @@ class OpsConfig:
 
 
 @dataclass
+class TradeLogConfig:
+    enabled: bool
+    db_path: str
+    agent_version: str
+
+
+@dataclass
 class ProjectConfig:
     graduation_stage: str
     min_backtest_sharpe: float
@@ -428,6 +435,7 @@ class AppConfig:
     risk: RiskConfig
     ops: OpsConfig
     project: ProjectConfig
+    trade_log: TradeLogConfig
     stats: StatsConfig
     indicators: IndicatorsConfig
     strategies: StrategiesConfig
@@ -534,6 +542,7 @@ def load_config(
     execution_cfg = config_data.get("execution", {})
     ops_cfg = config_data.get("ops", {})
     project_cfg = config_data.get("project", {})
+    trade_log_cfg = config_data.get("trade_log", {})
     multi_agent_cfg = config_data.get("multi_agent", {})
     regime_cfg = config_data.get("regime", {})
     resilience_cfg = config_data.get("resilience", {})
@@ -862,6 +871,11 @@ def load_config(
             min_backtest_sharpe=float(project_cfg.get("min_backtest_sharpe", 1.0)),
             max_backtest_drawdown_pct=float(project_cfg.get("max_backtest_drawdown_pct", 20.0)),
             sync_before_run=bool(project_cfg.get("sync_before_run", False)),
+        ),
+        trade_log=TradeLogConfig(
+            enabled=bool(trade_log_cfg.get("enabled", True)),
+            db_path=str(trade_log_cfg.get("db_path", "data/trade_log.sqlite")),
+            agent_version=str(trade_log_cfg.get("agent_version", "mt5_loop_v1")),
         ),
         stats=StatsConfig(
             analysis_timeframe=str(stats_cfg.get("analysis_timeframe", "D1")),

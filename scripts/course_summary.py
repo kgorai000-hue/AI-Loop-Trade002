@@ -80,6 +80,7 @@ def print_lesson_content() -> None:
     checks = [
         "Lesson 21 project runs: python main.py run",
         "Backtest validation: scripts/run_backtest_validation.py",
+        "Appendix A trade log: python scripts/trade_log_report.py",
         "Ops checklist: python main.py status",
         "Extension stubs reserved: src/extensions/ (HFT, alt data, distributed)",
     ]

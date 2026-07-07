@@ -1,8 +1,8 @@
 # MT5 Multi-Agent Trading System
 
-Modular monolith quantitative trading system built from [AI Quantitative Trading: Zero to One](https://waylandz.com/quant-book-ja/) (Lessons 1-22, complete).
+Modular monolith quantitative trading system built from [AI Quantitative Trading: Zero to One](https://waylandz.com/quant-book-ja/) (Lessons 1-22 + Appendix A).
 
-Single Python process orchestrating specialized agents: regime detection, signal generation, portfolio construction, risk control, cost estimation, execution simulation, and production operations monitoring.
+Single Python process orchestrating specialized agents: regime detection, signal generation, portfolio construction, risk control, cost estimation, execution simulation, production operations monitoring, and **Appendix A live trade logging** (order → fill → metrics closed loop).
 
 ## Course Complete (Lesson 22)
 
@@ -47,6 +47,7 @@ src/
   core/data_manager.py      # Unified data access (MT5 OHLCV)
   system/                   # Integration, architecture, lifecycle
   execution/                # Cost models, simulator, telemetry
+  trading_log/              # Appendix A: order/fill/metrics persistence
   ops/                      # Production monitoring and alerts
   extensions/               # Future stubs (HFT, alt data, distributed) - L22
 scripts/                    # Reports and validation tools
@@ -82,6 +83,7 @@ All agents communicate via typed dataclasses in one process (modular monolith). 
 | `scripts/dry_run_pipeline.py` | Detailed pipeline output |
 | `scripts/project_report.py` | Lesson 21 report |
 | `scripts/course_summary.py` | Lesson 22 course summary |
+| `scripts/trade_log_report.py` | Appendix A trade log checklist + summary |
 
 ## Future Extensions (Lesson 22.4)
 
@@ -103,6 +105,7 @@ Key settings:
 - `risk.drawdown_*` - 3-tier drawdown control
 - `costs.*` - slippage and tradability
 - `ops.*` - monitoring thresholds and alerts
+- `trade_log.*` - Appendix A SQLite trade log (order/fill/metrics)
 
 ## Tests
 

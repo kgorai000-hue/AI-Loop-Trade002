@@ -264,6 +264,12 @@ project:
   max_backtest_drawdown_pct: 20.0
   sync_before_run: false
 
+# Appendix A: live trading log standards (order -> fill -> metrics)
+trade_log:
+  enabled: true
+  db_path: data/trade_log.sqlite
+  agent_version: mt5_loop_v1
+
 # Lesson 11: マルチエージェント協調（MetaAgent、仲裁、並列分析）
 multi_agent:
   enabled: true

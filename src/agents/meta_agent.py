@@ -54,8 +54,11 @@ from src.execution.execution_types import ExecutionPipelineReport
 from src.execution.cost_model import CostModel
 from src.execution.exceptions import ExecutionError
 from src.market.symbol_info import fetch_market_symbol_info
+from src.ops.logging import new_trace_id
 from src.stats.returns import log_returns
 from src.stats.risk import volatility
+from src.trading_log.recorder import TradeLogRecorder
+from src.trading_log.types import TradeLogSummary
 
 logger = logging.getLogger(__name__)
 
@@ -83,6 +86,7 @@ class PipelineResult:
     evolution_report: EvolutionReport | None = None
     cost_report: CostPipelineReport | None = None
     execution_report: ExecutionPipelineReport | None = None
+    trade_log_report: TradeLogSummary | None = None
     ops_report: OpsReport | None = None
 
 
@@ -326,6 +330,8 @@ class MetaAgent:
             rets = log_returns(closes)
             daily_vol = volatility(rets, annualize=False) if len(rets) else 0.02
 
+            atr = TradeLogRecorder.atr_from_bars(bars, self.config.indicators.atr_period)
+
             if self.config.costs.enabled:
                 tradability = self._safe_call(
                     "CostEstimatorAgent",
@@ -367,6 +373,10 @@ class MetaAgent:
                     plan,
                     symbol_info=symbol_info,
                     daily_volatility=daily_vol,
+                    signal=signal,
+                    recent_bars=bars,
+                    atr=atr,
+                    trace_id=new_trace_id("ord"),
                 )
             except ExecutionError as exc:
                 logger.error("ExecutionAgent failed for %s: %s", signal.symbol, exc)
@@ -381,6 +391,13 @@ class MetaAgent:
             result.execution_report = self._safe_call(
                 "ExecutionAgent",
                 lambda: self.execution_agent.summarize_telemetry(),
+                default=None,
+            )
+
+        if self.config.trade_log.enabled:
+            result.trade_log_report = self._safe_call(
+                "ExecutionAgent",
+                lambda: self.execution_agent.summarize_trade_log(),
                 default=None,
             )
 
