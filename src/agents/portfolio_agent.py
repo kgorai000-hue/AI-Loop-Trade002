@@ -7,6 +7,7 @@ import numpy as np
 from src.core.config import AppConfig
 from src.core.types import RegimeAssessment, StrategyKind, TradeSignal
 from src.data.store import OHLCVStore
+from src.backtest.gate_registry import BACKTEST_STRATEGY_NAMES, GateRegistry
 from src.agents.mean_reversion_strategy_agent import MeanReversionStrategyAgent
 from src.agents.ml_signal_agent import MLSignalAgent
 from src.agents.pair_strategy_agent import PairStrategyAgent
@@ -36,6 +37,7 @@ class PortfolioAgent:
         symbols: list[str] | None = None,
         regime_map: dict[str, RegimeAssessment] | None = None,
         sentiment_map: dict[str, float] | None = None,
+        gate_registry: GateRegistry | None = None,
     ) -> list[TradeSignal]:
         symbols = symbols or self.config.symbols
         regime_map = regime_map or {}
@@ -50,25 +52,27 @@ class PortfolioAgent:
 
             selected = regime.selected_strategy if regime else StrategyKind.UNCERTAIN
             if selected in (StrategyKind.TREND_FOLLOWING, StrategyKind.UNCERTAIN):
-                sig = self.trend_agent.generate(symbol, regime)
-                if sig is not None:
-                    sig = self._apply_regime_weight(sig, regime, "trend")
-                    if sig.strength > 0.05:
-                        signals.append(sig)
+                if self._gate_allows(gate_registry, symbol, "trend_following"):
+                    sig = self.trend_agent.generate(symbol, regime)
+                    if sig is not None:
+                        sig = self._apply_regime_weight(sig, regime, "trend")
+                        if sig.strength > 0.05:
+                            signals.append(sig)
 
             if selected in (StrategyKind.MEAN_REVERSION, StrategyKind.UNCERTAIN):
-                sig = self.mr_agent.generate(symbol, regime)
-                if sig is not None:
-                    sig = self._apply_regime_weight(sig, regime, "mean_reversion")
-                    if sig.strength > 0.05:
-                        if not self._duplicate(signals, sig):
-                            signals.append(sig)
+                if self._gate_allows(gate_registry, symbol, "mean_reversion"):
+                    sig = self.mr_agent.generate(symbol, regime)
+                    if sig is not None:
+                        sig = self._apply_regime_weight(sig, regime, "mean_reversion")
+                        if sig.strength > 0.05:
+                            if not self._duplicate(signals, sig):
+                                signals.append(sig)
 
             grid_sig = self._grid_signal(symbol, regime)
             if grid_sig is not None:
                 signals.append(grid_sig)
 
-            if self.config.ml.enabled:
+            if self.config.ml.enabled and self._gate_allows(gate_registry, symbol, "feature_score"):
                 ml_sig = self.ml_agent.generate(symbol)
                 if ml_sig is not None and not self._duplicate(signals, ml_sig):
                     signals.append(ml_sig)
@@ -82,6 +86,14 @@ class PortfolioAgent:
             signals = [self._apply_sentiment_nudge(sig, sentiment_map) for sig in signals]
 
         return signals
+
+    @staticmethod
+    def _gate_allows(gate_registry: GateRegistry | None, symbol: str, strategy: str) -> bool:
+        if gate_registry is None:
+            return True
+        if strategy not in BACKTEST_STRATEGY_NAMES:
+            return True
+        return gate_registry.check(symbol, strategy)
 
     def _grid_signal(
         self,

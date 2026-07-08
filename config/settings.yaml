@@ -25,8 +25,10 @@ symbols:
 
 data:
   default_timeframe: H1
-  history_bars: 500
+  history_bars: 2000
   timeframes:
+    - M15
+    - M30
     - H1
     - H4
     - D1
@@ -179,6 +181,10 @@ backtest:
   strategies_tested: 3
   min_mc_prob_positive: 0.50
   round_trip_cost_pct: null
+  # Block PortfolioAgent strategies that failed backtest quality gates
+  gate_filter_enabled: true
+  gate_cache_path: data/gate_registry.json
+  gate_cache_max_age_hours: 24
 
 # Lesson 08: Beta 分解とヘッジ（リテールは dry-run のみ）
 hedging:

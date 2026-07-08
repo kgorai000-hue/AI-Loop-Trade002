@@ -19,6 +19,7 @@ from src.execution.order_router import route_order
 from src.execution.simulator import ConservativeExecutionSimulator
 from src.execution.telemetry import ExecutionTelemetryStore, new_record_id
 from src.market.symbol_info import MarketSymbolInfo
+from src.market.symbol_registry import SymbolRegistry
 from src.trading_log.recorder import TradeLogRecorder
 
 logger = logging.getLogger(__name__)

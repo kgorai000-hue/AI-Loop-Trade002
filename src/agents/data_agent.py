@@ -98,7 +98,10 @@ class DataAgent:
         ingested_at: int | None = None,
     ) -> FetchResult:
         resolved = self.connector.ensure_symbol(symbol)
+        stored_count = self.store.count_bars(resolved, timeframe)
         last_bar_time = self.store.get_last_bar_time(resolved, timeframe)
+        if stored_count < history_bars:
+            last_bar_time = None
 
         fetch_result = self.fetcher.fetch(
             symbol=symbol,

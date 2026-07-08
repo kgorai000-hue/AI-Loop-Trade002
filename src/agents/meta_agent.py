@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 from typing import Any, Callable, TypeVar
 
 from src.agents.arbitration import resolve_signal_conflicts, vote_on_proposal
+from src.agents.backtest_agent import BacktestAgent
 from src.agents.cost_estimator_agent import CostEstimatorAgent
 from src.agents.decision_agent import DecisionAgent
 from src.agents.execution_agent import ExecutionAgent
@@ -53,6 +54,7 @@ from src.execution.costs.types import CostPipelineReport
 from src.execution.execution_types import ExecutionPipelineReport
 from src.execution.cost_model import CostModel
 from src.execution.exceptions import ExecutionError
+from src.backtest.gate_registry import GateFilterReport, GateRegistry, load_or_build_gate_registry
 from src.market.symbol_info import fetch_market_symbol_info
 from src.ops.logging import new_trace_id
 from src.stats.returns import log_returns
@@ -89,6 +91,7 @@ class PipelineResult:
     cost_report: CostPipelineReport | None = None
     execution_report: ExecutionPipelineReport | None = None
     trade_log_report: TradeLogSummary | None = None
+    gate_filter_report: GateFilterReport | None = None
     survival_report: SurvivalReport | None = None
     ops_report: OpsReport | None = None
 
@@ -111,6 +114,7 @@ class MetaAgent:
         self.cost_model = CostModel(config)
         self.research_agent = ResearchAgent(config, store)
         self.regime_agent = RegimeAgent(config, store)
+        self.backtest_agent = BacktestAgent(config, store)
         self.resilience_agent = ResilienceAgent(config)
         self.portfolio_agent = PortfolioAgent(config, store)
         self.portfolio_construction_agent = PortfolioConstructionAgent(config, store)
@@ -128,6 +132,28 @@ class MetaAgent:
         self._failures: dict[str, int] = {}
         self._circuit_open: set[str] = set()
         self._health: list[AgentHealth] = []
+        self._gate_from_cache = False
+
+    def _resolve_gate_registry(self, symbols: list[str]) -> GateRegistry | None:
+        bt = self.config.backtest
+        if not bt.gate_filter_enabled:
+            return None
+
+        timeframe = self.config.stats.signal_timeframe
+
+        def _build() -> GateRegistry:
+            registry, from_cache = load_or_build_gate_registry(
+                self.backtest_agent,
+                self.regime_agent,
+                symbols,
+                timeframe,
+                bt.gate_cache_path,
+                bt.gate_cache_max_age_hours,
+            )
+            self._gate_from_cache = from_cache
+            return registry
+
+        return self._safe_call("BacktestAgent", _build, default=None)
 
     def run(self, symbols: list[str] | None = None) -> PipelineResult:
         symbols = symbols or self.config.symbols
@@ -207,12 +233,28 @@ class MetaAgent:
                 for feat in result.llm_research_report.sentiment_features
             }
 
+        gate_registry = self._resolve_gate_registry(symbols)
+        if gate_registry is not None:
+            result.gate_filter_report = gate_registry.summary(
+                enabled=True,
+                from_cache=self._gate_from_cache,
+            )
+            logger.info(
+                "GateRegistry: %d entries, %d passed, %d failed (cache=%s)",
+                result.gate_filter_report.total_entries,
+                result.gate_filter_report.passed_count,
+                result.gate_filter_report.failed_count,
+                self._gate_from_cache,
+            )
+
         raw_signals = self._safe_call(
             "PortfolioAgent",
-            lambda: self.portfolio_agent.scan(symbols, regime_map, sentiment_map),
+            lambda: self.portfolio_agent.scan(symbols, regime_map, sentiment_map, gate_registry),
             default=[],
         )
         result.raw_signals = raw_signals or []
+        if gate_registry is not None and result.gate_filter_report is not None:
+            result.gate_filter_report.blocked_generators = gate_registry.blocked_count
         self.bus.publish(PipelineStage.SIGNAL.value, "PortfolioAgent", result.raw_signals)
         logger.info("PortfolioAgent: %d raw signal(s)", len(result.raw_signals))
 

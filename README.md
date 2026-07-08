@@ -86,6 +86,7 @@ All agents communicate via typed dataclasses in one process (modular monolith). 
 | `scripts/course_summary.py` | Lesson 22 course summary |
 | `scripts/trade_log_report.py` | Appendix A trade log checklist + summary |
 | `scripts/death_modes_report.py` | Appendix B death modes diagnostic + weekly checklist |
+| `scripts/run_all_backtest_validation.py` | All symbols x timeframes (M15/M30/H1/H4/D1) |
 
 ## Future Extensions (Lesson 22.4)
 

@@ -405,6 +405,9 @@ class BacktestConfig:
     strategies_tested: int
     min_mc_prob_positive: float
     round_trip_cost_pct: float | None
+    gate_filter_enabled: bool
+    gate_cache_path: str
+    gate_cache_max_age_hours: float
 
 
 @dataclass
@@ -623,6 +626,9 @@ def load_config(
                 if backtest_cfg.get("round_trip_cost_pct") is not None
                 else None
             ),
+            gate_filter_enabled=bool(backtest_cfg.get("gate_filter_enabled", True)),
+            gate_cache_path=str(backtest_cfg.get("gate_cache_path", "data/gate_registry.json")),
+            gate_cache_max_age_hours=float(backtest_cfg.get("gate_cache_max_age_hours", 24.0)),
         ),
         hedging=HedgingConfig(
             enabled=bool(hedging_cfg.get("enabled", True)),
