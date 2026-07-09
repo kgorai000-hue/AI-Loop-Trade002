@@ -50,7 +50,7 @@ def main() -> int:
     print(f"  agent_version : {config.trade_log.agent_version}")
 
     if not config.trade_log.enabled:
-        print("\n  trade_log.enabled is false — enable in config/settings.yaml")
+        print("\n  trade_log.enabled is false - enable in config/settings.yaml")
         return 0
 
     store = LiveTradeLogStore(config.trade_log.db_path)
@@ -66,7 +66,7 @@ def main() -> int:
     orders = store.recent_orders(args.limit)
     if not orders:
         print("\n=== Recent Orders ===")
-        print("  (empty — run `python main.py run` in dry_run mode to populate)")
+        print("  (empty - run `python main.py run` in dry_run mode to populate)")
         return 0
 
     print(f"\n=== Recent Orders (last {len(orders)}) ===")

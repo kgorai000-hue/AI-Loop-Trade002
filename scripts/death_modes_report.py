@@ -30,7 +30,7 @@ def print_lesson_content() -> None:
         mode = next(m for m in DEATH_MODES if m.mode_id == mode_id)
         print(f"  {idx:2}. {mode.name_ja}")
 
-    print("\n=== Prevention (sample — see catalog for full list) ===")
+    print("\n=== Prevention (sample - see catalog for full list) ===")
     for mode in DEATH_MODES[:3]:
         print(f"  #{mode.mode_id} {mode.name_ja}")
         for item in mode.prevention[:2]:
