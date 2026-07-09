@@ -5,3 +5,11 @@ mt5:
   login: 12345678
   password: "your_password"
   server: "PxPro-Demo"
+  # path: "C:\\Program Files\\FxPro - MetaTrader 5\\terminal64.exe"
+
+project:
+  sync_before_run: true
+
+ops:
+  # 毎時バッチ実行向け（デフォルト30sだと誤CRITICALになる）
+  heartbeat_timeout_seconds: 3900

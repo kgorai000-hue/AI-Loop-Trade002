@@ -238,7 +238,7 @@ execution:
 # Lesson 20: production operations (monitoring, alerts, checklists, deployment)
 ops:
   enabled: true
-  heartbeat_timeout_seconds: 30
+  heartbeat_timeout_seconds: 3900   # hourly batch runs (~65 min tolerance)
   network_latency_warn_ms: 200
   cpu_warn_pct: 80
   memory_critical_pct: 90
