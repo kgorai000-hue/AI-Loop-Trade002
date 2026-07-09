@@ -40,24 +40,35 @@ def print_lesson_content() -> None:
 def main() -> int:
     parser = argparse.ArgumentParser(description="Appendix B death modes diagnostic report")
     parser.add_argument("--paper-only", action="store_true", help="Show death mode catalog only")
+    parser.add_argument(
+        "--compact",
+        action="store_true",
+        help="Skip lesson catalog (for scheduled log output)",
+    )
     args = parser.parse_args()
 
-    print_lesson_content()
+    if not args.compact:
+        print_lesson_content()
     if args.paper_only:
         return 0
 
     config = load_config()
     connector = MT5Connector(config)
     store = OHLCVStore(config.storage.path)
-    connected = connector.connect()
+    connected = False
+    try:
+        connector.connect()
+        connected = connector.is_connected
+    except ConnectionError as exc:
+        print(f"WARNING: MT5 not available: {exc}")
 
     diag = SurvivalDiagnostics(config)
     report = diag.assess(connector=connector if connected else None, store=store)
 
     if connected:
-        connector.shutdown()
+        connector.disconnect()
 
-    print_survival_report(report)
+    print_survival_report(report, compact=args.compact)
 
     return 1 if report.failed_modes else 0
 
