@@ -6,7 +6,6 @@ from dataclasses import dataclass, field
 import numpy as np
 
 from src.backtest.costs import estimate_round_trip_cost_pct
-from src.backtest.engine import run_backtest
 from src.backtest.monte_carlo import monte_carlo_simulation
 from src.backtest.overfitting import trend_parameter_sensitivity
 from src.backtest.quality_gate import evaluate_quality_gates, estimate_bar_span_years
@@ -76,33 +75,78 @@ class BacktestAgent:
         _, _, _, closes, _ = bars_to_arrays(bars)
         closes_arr = np.array(closes, dtype=float)
         cost_pct = estimate_round_trip_cost_pct(self.config)
-        bt_cfg = self.config.backtest
+        span_years = estimate_bar_span_years(
+            len(bars), timeframe, self.config.trading.trading_days_per_year
+        )
 
         series = self.engine.compute_series(bars)
         adx = np.array(series["adx"]) if series else np.zeros(len(closes))
 
-        signal_builders = [
-            ("trend_following", build_trend_signals(closes_arr, adx, self.config)),
-            ("mean_reversion", build_mean_reversion_signals(bars, self.config)),
-            ("feature_score", build_feature_score_signals(bars, self.config, regime)),
-        ]
-
         report = ValidationReport(symbol=symbol, timeframe=timeframe, cost_per_trade_pct=cost_pct)
-        span_years = estimate_bar_span_years(len(bars), timeframe, self.config.trading.trading_days_per_year)
-
-        for name, signals in signal_builders:
-            result = self._validate_strategy(
-                name,
-                closes_arr,
-                signals,
-                cost_pct,
-                adx if name == "trend_following" else None,
-                len(bars),
-                span_years,
+        for name in ("trend_following", "mean_reversion", "feature_score"):
+            signals, adx_for = self._build_strategy_signals(name, closes_arr, bars, adx, regime)
+            report.strategies.append(
+                self._validate_strategy(
+                    name,
+                    closes_arr,
+                    signals,
+                    cost_pct,
+                    adx_for,
+                    len(bars),
+                    span_years,
+                )
             )
-            report.strategies.append(result)
-
         return report
+
+    def validate_strategy(
+        self,
+        symbol: str,
+        strategy_name: str,
+        timeframe: str | None = None,
+        regime: MarketRegime | None = None,
+    ) -> StrategyValidationResult:
+        timeframe = timeframe or self.config.stats.signal_timeframe
+        bars = self.store.get_recent_bars(symbol, timeframe, self.config.history_bars)
+        if len(bars) < self.config.stats.min_bars:
+            raise ValueError(f"Insufficient bars for {symbol} {timeframe}")
+
+        _, _, _, closes, _ = bars_to_arrays(bars)
+        closes_arr = np.array(closes, dtype=float)
+        cost_pct = estimate_round_trip_cost_pct(self.config)
+        span_years = estimate_bar_span_years(
+            len(bars), timeframe, self.config.trading.trading_days_per_year
+        )
+
+        series = self.engine.compute_series(bars)
+        adx = np.array(series["adx"]) if series else np.zeros(len(closes))
+        signals, adx_for = self._build_strategy_signals(
+            strategy_name, closes_arr, bars, adx, regime
+        )
+        return self._validate_strategy(
+            strategy_name,
+            closes_arr,
+            signals,
+            cost_pct,
+            adx_for,
+            len(bars),
+            span_years,
+        )
+
+    def _build_strategy_signals(
+        self,
+        strategy_name: str,
+        closes_arr: np.ndarray,
+        bars: list,
+        adx: np.ndarray,
+        regime: MarketRegime | None,
+    ) -> tuple[np.ndarray, np.ndarray | None]:
+        if strategy_name == "trend_following":
+            return build_trend_signals(closes_arr, adx, self.config), adx
+        if strategy_name == "mean_reversion":
+            return build_mean_reversion_signals(bars, self.config), None
+        if strategy_name == "feature_score":
+            return build_feature_score_signals(bars, self.config, regime), None
+        raise ValueError(f"Unknown strategy: {strategy_name}")
 
     def _validate_strategy(
         self,

@@ -411,6 +411,30 @@ class BacktestConfig:
 
 
 @dataclass
+class LoopEngineeringConfig:
+    enabled: bool
+    min_trades_h1: int
+    min_trades_m15: int
+    min_wf_test_sharpe: float
+    wf_sharpe_improvement: float
+    max_mdd_pct: float
+    mdd_worsen_tolerance_pct: float
+    hard_stop_mdd_pct: float
+    hard_stop_min_trades: int
+    hard_stop_expected_live_pct: float
+    hard_stop_mc_p5_pct: float
+    hard_stop_oos_ratio: float
+    overfit_is_sharpe: float
+    overfit_wf_sharpe: float
+    consecutive_hard_stop_limit: int
+    tier_b_min_gate_passes: int
+    tier_b_mc_prob_positive: float
+    tier_b_mc_p5_pct: float
+    tier_b_wf_positive_pct: float
+    output_dir: str
+
+
+@dataclass
 class AppConfig:
     broker_name: str
     account_type: str
@@ -442,6 +466,7 @@ class AppConfig:
     stats: StatsConfig
     indicators: IndicatorsConfig
     strategies: StrategiesConfig
+    loop_engineering: LoopEngineeringConfig
     log_level: str
     log_file: str
     raw: dict[str, Any] = field(default_factory=dict, repr=False)
@@ -553,6 +578,7 @@ def load_config(
     online_cfg = config_data.get("online_learning", {})
     llm_cfg = config_data.get("llm_research", {})
     ml_cfg = config_data.get("ml", {})
+    loop_cfg = config_data.get("loop_engineering", {})
 
     default_timeframe = str(data_cfg.get("default_timeframe", "H1"))
     timeframes = data_cfg.get("timeframes") or [default_timeframe]
@@ -932,6 +958,28 @@ def load_config(
             pair_zscore_entry=float(pair_cfg.get("zscore_entry", 2.0)),
             pair_zscore_exit=float(pair_cfg.get("zscore_exit", 0.5)),
             pair_lookback=int(pair_cfg.get("lookback", 20)),
+        ),
+        loop_engineering=LoopEngineeringConfig(
+            enabled=bool(loop_cfg.get("enabled", True)),
+            min_trades_h1=int(loop_cfg.get("min_trades_h1", 30)),
+            min_trades_m15=int(loop_cfg.get("min_trades_m15", 50)),
+            min_wf_test_sharpe=float(loop_cfg.get("min_wf_test_sharpe", 0.5)),
+            wf_sharpe_improvement=float(loop_cfg.get("wf_sharpe_improvement", 0.1)),
+            max_mdd_pct=float(loop_cfg.get("max_mdd_pct", 20.0)),
+            mdd_worsen_tolerance_pct=float(loop_cfg.get("mdd_worsen_tolerance_pct", 2.0)),
+            hard_stop_mdd_pct=float(loop_cfg.get("hard_stop_mdd_pct", 30.0)),
+            hard_stop_min_trades=int(loop_cfg.get("hard_stop_min_trades", 20)),
+            hard_stop_expected_live_pct=float(loop_cfg.get("hard_stop_expected_live_pct", -5.0)),
+            hard_stop_mc_p5_pct=float(loop_cfg.get("hard_stop_mc_p5_pct", -20.0)),
+            hard_stop_oos_ratio=float(loop_cfg.get("hard_stop_oos_ratio", 0.30)),
+            overfit_is_sharpe=float(loop_cfg.get("overfit_is_sharpe", 3.0)),
+            overfit_wf_sharpe=float(loop_cfg.get("overfit_wf_sharpe", 0.3)),
+            consecutive_hard_stop_limit=int(loop_cfg.get("consecutive_hard_stop_limit", 5)),
+            tier_b_min_gate_passes=int(loop_cfg.get("tier_b_min_gate_passes", 10)),
+            tier_b_mc_prob_positive=float(loop_cfg.get("tier_b_mc_prob_positive", 0.50)),
+            tier_b_mc_p5_pct=float(loop_cfg.get("tier_b_mc_p5_pct", -10.0)),
+            tier_b_wf_positive_pct=float(loop_cfg.get("tier_b_wf_positive_pct", 0.50)),
+            output_dir=str(loop_cfg.get("output_dir", "data/loop_results")),
         ),
         log_level=str(logging_cfg.get("level", "INFO")),
         log_file=str(logging_cfg.get("file", "logs/mt5_loop.log")),

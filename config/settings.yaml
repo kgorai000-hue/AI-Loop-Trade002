@@ -186,6 +186,29 @@ backtest:
   gate_cache_path: data/gate_registry.json
   gate_cache_max_age_hours: 24
 
+# Loop engineering: one-parameter-at-a-time optimization (loop criteria PDF)
+loop_engineering:
+  enabled: true
+  min_trades_h1: 30
+  min_trades_m15: 50
+  min_wf_test_sharpe: 0.5
+  wf_sharpe_improvement: 0.1
+  max_mdd_pct: 20.0
+  mdd_worsen_tolerance_pct: 2.0
+  hard_stop_mdd_pct: 30.0
+  hard_stop_min_trades: 20
+  hard_stop_expected_live_pct: -5.0
+  hard_stop_mc_p5_pct: -20.0
+  hard_stop_oos_ratio: 0.30
+  overfit_is_sharpe: 3.0
+  overfit_wf_sharpe: 0.3
+  consecutive_hard_stop_limit: 5
+  tier_b_min_gate_passes: 10
+  tier_b_mc_prob_positive: 0.50
+  tier_b_mc_p5_pct: -10.0
+  tier_b_wf_positive_pct: 0.50
+  output_dir: data/loop_results
+
 # Lesson 08: Beta 分解とヘッジ（リテールは dry-run のみ）
 hedging:
   enabled: true

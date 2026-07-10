@@ -17,6 +17,7 @@ class PerformanceReport:
     calmar_ratio: float
     trades: int
     win_rate: float
+    profit_factor: float = 0.0
 
 
 def max_drawdown(equity_curve: np.ndarray) -> float:
@@ -61,13 +62,23 @@ def calmar_ratio(annualized_return: float, max_dd: float) -> float:
     return annualized_return / max_dd
 
 
+def profit_factor(returns: np.ndarray) -> float:
+    if len(returns) == 0:
+        return 0.0
+    gains = float(returns[returns > 0].sum())
+    losses = float(abs(returns[returns < 0].sum()))
+    if losses == 0:
+        return float("inf") if gains > 0 else 0.0
+    return gains / losses
+
+
 def evaluate_returns(
     returns: np.ndarray,
     risk_free_rate: float = 0.04,
     periods_per_year: int = 252,
 ) -> PerformanceReport:
     if len(returns) == 0:
-        return PerformanceReport(0, 0, 0, 0, 0, 0, 0, 0)
+        return PerformanceReport(0, 0, 0, 0, 0, 0, 0, 0, 0.0)
 
     equity = np.cumprod(1.0 + returns)
     total_return = float(equity[-1] - 1.0)
@@ -86,6 +97,7 @@ def evaluate_returns(
         calmar_ratio=calmar_ratio(ann_return, mdd),
         trades=trades,
         win_rate=win_rate,
+        profit_factor=profit_factor(returns),
     )
 
 
