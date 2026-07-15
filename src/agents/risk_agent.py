@@ -230,7 +230,7 @@ class RiskAgent:
         logger.critical("RiskAgent safe mode: %s", reason)
 
     def get_stop_distance(self, symbol: str) -> float:
-        bars = self.store.get_recent_bars(symbol, self.stats.signal_timeframe, self.config.history_bars)
+        bars = self.store.get_recent_bars(symbol, self.stats.signal_timeframe, self.config.history_bars_for(self.stats.signal_timeframe))
         if not bars:
             return 1.0
         price = float(bars[-1]["close"])
@@ -246,7 +246,7 @@ class RiskAgent:
         analysis_bars = self.store.get_recent_bars(
             symbol,
             self.stats.analysis_timeframe,
-            self.config.history_bars,
+            self.config.history_bars_for(self.stats.analysis_timeframe),
         )
         if len(analysis_bars) >= self.stats.vol_window:
             closes = [float(bar["close"]) for bar in analysis_bars]
@@ -439,7 +439,7 @@ class RiskAgent:
         return total_pct
 
     def _atr_scale(self, symbol: str) -> float:
-        bars = self.store.get_recent_bars(symbol, self.stats.signal_timeframe, self.config.history_bars)
+        bars = self.store.get_recent_bars(symbol, self.stats.signal_timeframe, self.config.history_bars_for(self.stats.signal_timeframe))
         features = self.engine.build_from_bars(symbol, bars, self.stats.signal_timeframe)
         if features is None:
             return 1.0
@@ -455,7 +455,7 @@ class RiskAgent:
         bars = self.store.get_recent_bars(
             symbol,
             self.stats.analysis_timeframe,
-            self.config.history_bars,
+            self.config.history_bars_for(self.stats.analysis_timeframe),
         )
         if len(bars) < self.stats.vol_window:
             return 1.0

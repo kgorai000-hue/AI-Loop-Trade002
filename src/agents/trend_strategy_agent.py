@@ -34,7 +34,7 @@ class TrendStrategyAgent:
             return None
 
         timeframe = timeframe or self.config.stats.signal_timeframe
-        bars = self.store.get_recent_bars(symbol, timeframe, self.config.history_bars)
+        bars = self.store.get_recent_bars(symbol, timeframe, self.config.history_bars_for(timeframe))
         if len(bars) < self.config.stats.min_bars:
             return None
 
@@ -49,6 +49,7 @@ class TrendStrategyAgent:
             self.strategies.trend_ma_short,
             self.strategies.trend_ma_long,
             self.strategies.adx_trend_threshold,
+            adx_sideways_threshold=self.strategies.adx_sideways_threshold,
         )
         if result is None:
             return None

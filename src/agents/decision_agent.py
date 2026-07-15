@@ -210,7 +210,7 @@ class DecisionAgent:
         bars = self.store.get_recent_bars(
             symbol,
             self.config.stats.analysis_timeframe,
-            self.config.history_bars,
+            self.config.history_bars_for(self.config.stats.analysis_timeframe),
         )
         if len(bars) < self.config.stats.vol_window:
             return 0.2

@@ -197,12 +197,13 @@ def print_data_availability(
     store: OHLCVStore,
     symbols: list[str],
     timeframes: list[str],
-    requested: int,
+    config,
 ) -> list[tuple[str, str, int, int]]:
     """Report stored bar counts; return shortfalls (actual < requested)."""
-    print(f"\n=== Data Availability (requested {requested} bars) ===")
+    print("\n=== Data Availability (per-timeframe targets) ===")
     shortfalls: list[tuple[str, str, int, int]] = []
     for timeframe in timeframes:
+        requested = config.history_bars_for(timeframe)
         for symbol in symbols:
             bars = store.get_recent_bars(symbol, timeframe, requested)
             actual = len(bars)
@@ -211,9 +212,12 @@ def print_data_availability(
                 shortfalls.append((symbol, timeframe, actual, requested))
             print(f"  [{flag:3}] {symbol:14} {timeframe:4} {actual:5}/{requested}")
     if shortfalls:
-        print(f"\n  {len(shortfalls)} cell(s) below requested count (MT5 limit or history) - validating with available bars.")
+        print(
+            f"\n  {len(shortfalls)} cell(s) below target "
+            "(MT5/broker history limit) - validating with available bars."
+        )
     else:
-        print("\n  All cells meet requested bar count.")
+        print("\n  All cells meet target bar count.")
     return shortfalls
 
 
@@ -237,11 +241,13 @@ def main() -> int:
     print("=== Backtest Validation: ALL SYMBOLS x TIMEFRAMES ===")
     print(f"Symbols    : {len(symbols)}")
     print(f"Timeframes : {', '.join(timeframes)}")
-    print(f"Bars/symbol: {config.history_bars} (config history_bars)")
+    print(f"History    : {config.data.history_years or 'n/a'} years (fallback bars={config.data.history_bars})")
+    for tf in timeframes:
+        print(f"  {tf:4} target -> {config.history_bars_for(tf)} bars")
     print("Strategies : trend_following, mean_reversion, feature_score")
     print("Gates      : quality gate (saves cache for signal_timeframe)")
 
-    shortfalls = print_data_availability(store, symbols, timeframes, config.history_bars)
+    shortfalls = print_data_availability(store, symbols, timeframes, config)
 
     matrix, reports = validate_matrix(config, store, symbols, timeframes)
 

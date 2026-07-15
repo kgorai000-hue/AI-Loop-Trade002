@@ -1,0 +1,36 @@
+MT5_loop parameter tuning — resume here (2026-07-15)
+
+Protocol (screening standard)
+  timeframe: M30
+  bars: 2000
+  MC: 100
+  quality gates: OFF (screening / nogate)
+
+Adopted maps (do not re-grid unless reopening the decision)
+  MR RSI  : scripts/run_symbol_screening.py  BEST_MR_RSI_BY_SYMBOL
+  ADX trend: scripts/run_adx_sideways_screening.py  BEST_ADX_TREND
+  ADX side : scripts/run_adx_sideways_screening.py  BEST_ADX_SIDEWAYS
+  MR BB    : per-symbol best from prior BB grid (not yet centralized map):
+               0.15/0.85 : #US30 #USSPX500 WTI SILVER GBPUSD EURUSD USDJPY
+               0.20/0.80 : #UK100 #USNDAQ100
+               0.10/0.90 : #Japan225 #Germany40 GOLD
+
+Interrupted job
+  Task   : feature_score signal_score_threshold grid
+  Script : python scripts/run_signal_score_screening.py --timeframe M30 --bars 2000 --mc-sims 100
+  Values : 0.05, 0.10, 0.15, 0.20, 0.25
+  Local log (not in git): data/screening_M30_scoregrid_run.log
+  Progress when stopped:
+    threshold 0.05 DONE
+    threshold 0.10 DONE
+    threshold 0.15 partial (~ EURUSD done; GBPUSD/USDJPY + 0.20/0.25 pending)
+  Note: script has no checkpoint resume — re-run full grid (safest).
+        Japan225 / GOLD / SILVER / WTI stayed 0 trades even at 0.05.
+
+After score grid finishes
+  1) Adopt BEST_SIGNAL_SCORE_BY_SYMBOL (like RSI/ADX maps)
+  2) Decide next: MA/ATR for trend, or dump full adopted-param table
+
+Key reports already on disk (local only, not committed)
+  data/reports/screening_M30_*adx*.xlsx
+  data/reports/screening_M30_*adxsideways*.xlsx

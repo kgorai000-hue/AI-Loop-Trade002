@@ -37,6 +37,8 @@ def evaluate_oos_split(
     risk_free_rate: float,
     periods_per_year: int,
     min_oos_ratio: float,
+    *,
+    zero_means_flat: bool = False,
 ) -> tuple[OOSSplitResult, BacktestResult]:
     split = temporal_split_indices(len(closes), train_ratio, val_ratio)
 
@@ -47,6 +49,7 @@ def evaluate_oos_split(
         cost_pct,
         risk_free_rate,
         periods_per_year,
+        zero_means_flat=zero_means_flat,
     )
 
     def _segment(start: int, end: int) -> tuple[float, float]:

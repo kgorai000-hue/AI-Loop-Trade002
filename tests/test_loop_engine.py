@@ -3,7 +3,13 @@ from __future__ import annotations
 import unittest
 
 from src.agents.backtest_agent import StrategyValidationResult
-from src.backtest.loop_criteria import TrialVerdict, evaluate_trial, min_trades_for_timeframe
+from src.backtest.loop_criteria import (
+    TrialVerdict,
+    evaluate_trial,
+    min_trades_for_timeframe,
+    should_stop_all_unstable,
+    should_stop_baseline_degradation,
+)
 from src.backtest.loop_engine import apply_config_overrides, clone_config, _values_equal
 from src.backtest.parameter_spaces import default_parameter_specs, specs_for_strategy
 from src.backtest.types import (
@@ -116,6 +122,32 @@ class LoopCriteriaTests(unittest.TestCase):
     def test_values_equal_tuple(self) -> None:
         self.assertTrue(_values_equal((25, 75), (25, 75)))
         self.assertFalse(_values_equal((25, 75), (30, 70)))
+
+    def test_sequential_config_accumulation(self) -> None:
+        cfg = load_config()
+        working = apply_config_overrides(cfg, [("indicators.signal_score_threshold", 0.2)])
+        working = apply_config_overrides(working, [("trading.profile", "low")])
+        self.assertAlmostEqual(working.indicators.signal_score_threshold, 0.2)
+        self.assertEqual(working.trading.profile, "low")
+        self.assertEqual(working.trading.trades_per_day, 2)
+
+    def test_stop_baseline_degradation(self) -> None:
+        loop_cfg = self.config.loop_engineering
+        stop, reason = should_stop_baseline_degradation(0.8, 0.5, loop_cfg)
+        self.assertTrue(stop)
+        self.assertIn("baseline", reason)
+        stop, _ = should_stop_baseline_degradation(0.8, 0.7, loop_cfg)
+        self.assertFalse(stop)
+
+    def test_stop_all_unstable(self) -> None:
+        loop_cfg = self.config.loop_engineering
+        stop, reason = should_stop_all_unstable([False, False], loop_cfg)
+        self.assertTrue(stop)
+        self.assertIn("unstable", reason)
+        stop, _ = should_stop_all_unstable([False, True], loop_cfg)
+        self.assertFalse(stop)
+        stop, _ = should_stop_all_unstable([], loop_cfg)
+        self.assertFalse(stop)
 
 
 if __name__ == "__main__":

@@ -60,8 +60,8 @@ def main() -> int:
     timeframe = args.timeframe or config.stats.signal_timeframe
     benchmark = hedging.market_benchmark
 
-    bars = store.get_recent_bars(args.symbol, timeframe, config.history_bars)
-    bench_bars = store.get_recent_bars(benchmark, timeframe, config.history_bars)
+    bars = store.get_recent_bars(args.symbol, timeframe, config.history_bars_for(timeframe))
+    bench_bars = store.get_recent_bars(benchmark, timeframe, config.history_bars_for(timeframe))
     if len(bars) < config.stats.min_bars or len(bench_bars) < config.stats.min_bars:
         print(f"ERROR: insufficient data for {args.symbol} or {benchmark}")
         return 1

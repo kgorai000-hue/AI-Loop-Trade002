@@ -25,7 +25,8 @@ symbols:
 
 data:
   default_timeframe: H1
-  history_bars: 2000
+  history_years: 1.5
+  history_bars: 9000
   timeframes:
     - M15
     - M30
@@ -41,6 +42,8 @@ data:
     max_retries: 5
     backoff_base: 2.0
     min_completeness_ratio: 0.9
+    chunk_size: 5000
+    range_chunk_days: 90
   quality:
     price_jump_threshold: 0.20
     missing_rate_warn_pct: 5.0
@@ -208,6 +211,9 @@ loop_engineering:
   tier_b_mc_p5_pct: -10.0
   tier_b_wf_positive_pct: 0.50
   output_dir: data/loop_results
+  baseline_wf_sharpe_stop_delta: 0.2
+  stop_on_all_unstable: true
+  stop_on_all_strategies_gate_fail: true
 
 # Lesson 08: Beta 分解とヘッジ（リテールは dry-run のみ）
 hedging:

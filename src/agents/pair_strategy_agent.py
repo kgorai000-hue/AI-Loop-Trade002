@@ -38,8 +38,8 @@ class PairStrategyAgent:
             if regime is not None and regime.selected_strategy == StrategyKind.TREND_FOLLOWING:
                 continue
 
-            bars_a = self.store.get_recent_bars(sym_a, timeframe, self.config.history_bars)
-            bars_b = self.store.get_recent_bars(sym_b, timeframe, self.config.history_bars)
+            bars_a = self.store.get_recent_bars(sym_a, timeframe, self.config.history_bars_for(timeframe))
+            bars_b = self.store.get_recent_bars(sym_b, timeframe, self.config.history_bars_for(timeframe))
             if len(bars_a) < cfg.pair_lookback + 5 or len(bars_b) < cfg.pair_lookback + 5:
                 continue
 

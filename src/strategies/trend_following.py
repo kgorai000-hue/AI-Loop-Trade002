@@ -20,6 +20,7 @@ def evaluate_trend_following(
     ma_short: int,
     ma_long: int,
     adx_threshold: float,
+    adx_sideways_threshold: float | None = None,
 ) -> StrategySignal | None:
     if len(closes) < ma_long + 2:
         return None
@@ -27,6 +28,10 @@ def evaluate_trend_following(
     short_val = float(np.mean(closes[-ma_short:]))
     long_val = float(np.mean(closes[-ma_long:]))
     adx_val = float(adx[-1]) if len(adx) and not np.isnan(adx[-1]) else 0.0
+
+    # Explicit flat when ADX is in sideways regime (below sideways threshold).
+    if adx_sideways_threshold is not None and adx_val < adx_sideways_threshold:
+        return None
 
     if adx_val < adx_threshold:
         return None

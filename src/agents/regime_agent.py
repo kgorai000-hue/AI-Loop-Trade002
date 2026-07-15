@@ -41,7 +41,7 @@ class RegimeAgent:
 
     def assess(self, symbol: str, timeframe: str | None = None) -> RegimeAssessment | None:
         timeframe = timeframe or self.stats.analysis_timeframe
-        bars = self.store.get_recent_bars(symbol, timeframe, self.config.history_bars)
+        bars = self.store.get_recent_bars(symbol, timeframe, self.config.history_bars_for(timeframe))
         if len(bars) < self.stats.min_bars:
             return None
 

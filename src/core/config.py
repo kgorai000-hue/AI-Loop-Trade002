@@ -6,6 +6,8 @@ from typing import Any
 
 import yaml
 
+from src.core.history import history_bars_for_timeframe, max_history_bars_for_timeframes
+
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 CONFIG_DIR = PROJECT_ROOT / "config"
@@ -39,6 +41,8 @@ class DataFetchConfig:
     max_retries: int = 5
     backoff_base: float = 2.0
     min_completeness_ratio: float = 0.9
+    chunk_size: int = 5000
+    range_chunk_days: int = 90
 
 
 @dataclass
@@ -60,6 +64,8 @@ class DataConfig:
     fetch: DataFetchConfig
     quality: DataQualityConfig
     source: str = "mt5"
+    history_years: float | None = None
+    history_bars_by_timeframe: dict[str, int] | None = None
 
 
 @dataclass
@@ -432,6 +438,9 @@ class LoopEngineeringConfig:
     tier_b_mc_p5_pct: float
     tier_b_wf_positive_pct: float
     output_dir: str
+    baseline_wf_sharpe_stop_delta: float
+    stop_on_all_unstable: bool
+    stop_on_all_strategies_gate_fail: bool
 
 
 @dataclass
@@ -470,6 +479,16 @@ class AppConfig:
     log_level: str
     log_file: str
     raw: dict[str, Any] = field(default_factory=dict, repr=False)
+
+    def history_bars_for(self, timeframe: str | None = None) -> int:
+        tf = (timeframe or self.default_timeframe).upper()
+        return history_bars_for_timeframe(
+            tf,
+            history_years=self.data.history_years,
+            history_bars=self.history_bars,
+            history_bars_by_timeframe=self.data.history_bars_by_timeframe,
+            trading_days_per_year=self.trading.trading_days_per_year,
+        )
 
 
 def _deep_merge(base: dict[str, Any], override: dict[str, Any]) -> dict[str, Any]:
@@ -597,6 +616,8 @@ def load_config(
             max_retries=int(fetch_cfg.get("max_retries", 5)),
             backoff_base=float(fetch_cfg.get("backoff_base", 2.0)),
             min_completeness_ratio=float(fetch_cfg.get("min_completeness_ratio", 0.9)),
+            chunk_size=int(fetch_cfg.get("chunk_size", 5000)),
+            range_chunk_days=int(fetch_cfg.get("range_chunk_days", 90)),
         ),
         quality=DataQualityConfig(
             price_jump_threshold=float(quality_cfg.get("price_jump_threshold", 0.20)),
@@ -607,6 +628,21 @@ def load_config(
             api_error_rate_warn_pct=float(quality_cfg.get("api_error_rate_warn_pct", 5.0)),
         ),
         source=str(data_cfg.get("source", "mt5")),
+        history_years=float(data_cfg["history_years"]) if data_cfg.get("history_years") else None,
+        history_bars_by_timeframe={
+            str(k).upper(): int(v)
+            for k, v in (data_cfg.get("history_bars_by_timeframe") or {}).items()
+        }
+        or None,
+    )
+
+    trading_days_per_year = int(trading_cfg.get("trading_days_per_year", 252))
+    resolved_history_bars = max_history_bars_for_timeframes(
+        [str(tf) for tf in timeframes],
+        history_years=data_config.history_years,
+        history_bars=data_config.history_bars,
+        history_bars_by_timeframe=data_config.history_bars_by_timeframe,
+        trading_days_per_year=trading_days_per_year,
     )
 
     return AppConfig(
@@ -622,7 +658,7 @@ def load_config(
         symbols=_flatten_symbols(symbols_cfg),
         symbol_groups=_symbol_groups(symbols_cfg),
         default_timeframe=default_timeframe,
-        history_bars=int(data_cfg.get("history_bars", 500)),
+        history_bars=resolved_history_bars,
         timeframes=[str(tf) for tf in timeframes],
         storage=DataStorageConfig(
             type=str(storage_cfg.get("type", "sqlite")),
@@ -980,6 +1016,11 @@ def load_config(
             tier_b_mc_p5_pct=float(loop_cfg.get("tier_b_mc_p5_pct", -10.0)),
             tier_b_wf_positive_pct=float(loop_cfg.get("tier_b_wf_positive_pct", 0.50)),
             output_dir=str(loop_cfg.get("output_dir", "data/loop_results")),
+            baseline_wf_sharpe_stop_delta=float(loop_cfg.get("baseline_wf_sharpe_stop_delta", 0.2)),
+            stop_on_all_unstable=bool(loop_cfg.get("stop_on_all_unstable", True)),
+            stop_on_all_strategies_gate_fail=bool(
+                loop_cfg.get("stop_on_all_strategies_gate_fail", True)
+            ),
         ),
         log_level=str(logging_cfg.get("level", "INFO")),
         log_file=str(logging_cfg.get("file", "logs/mt5_loop.log")),

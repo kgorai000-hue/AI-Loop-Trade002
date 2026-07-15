@@ -213,6 +213,26 @@ class MT5Connector:
 
         return rates
 
+    def get_rates_range(
+        self,
+        symbol: str,
+        timeframe: str,
+        date_from: datetime,
+        date_to: datetime,
+    ) -> Any:
+        self._ensure_connected()
+        resolved = self.ensure_symbol(symbol)
+
+        tf = TIMEFRAME_MAP.get(timeframe.upper())
+        if tf is None:
+            raise ValueError(f"Unsupported timeframe: {timeframe}")
+
+        rates = mt5.copy_rates_range(resolved, tf, date_from, date_to)
+        if rates is None:
+            raise RuntimeError(f"copy_rates_range failed: {mt5.last_error()}")
+
+        return rates
+
     def health_check(self) -> dict[str, Any]:
         self._ensure_connected()
         terminal = mt5.terminal_info()

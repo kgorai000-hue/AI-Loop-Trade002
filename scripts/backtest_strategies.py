@@ -57,7 +57,7 @@ def main() -> int:
     periods = config.trading.trading_days_per_year
 
     timeframe = args.timeframe or config.stats.signal_timeframe
-    bars = store.get_recent_bars(args.symbol, timeframe, config.history_bars)
+    bars = store.get_recent_bars(args.symbol, timeframe, config.history_bars_for(timeframe))
     if len(bars) < config.stats.min_bars:
         print(f"ERROR: insufficient bars for {args.symbol}")
         return 1
@@ -85,8 +85,8 @@ def main() -> int:
         if len(pair) != 2:
             continue
         sym_a, sym_b = pair[0], pair[1]
-        bars_a = store.get_recent_bars(sym_a, timeframe, config.history_bars)
-        bars_b = store.get_recent_bars(sym_b, timeframe, config.history_bars)
+        bars_a = store.get_recent_bars(sym_a, timeframe, config.history_bars_for(timeframe))
+        bars_b = store.get_recent_bars(sym_b, timeframe, config.history_bars_for(timeframe))
         if len(bars_a) < cfg.pair_lookback + 10 or len(bars_b) < cfg.pair_lookback + 10:
             print(f"  {sym_a}/{sym_b:12} insufficient data")
             continue

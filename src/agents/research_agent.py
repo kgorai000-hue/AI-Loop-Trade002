@@ -35,7 +35,7 @@ class ResearchAgent:
         timeframe: str | None = None,
     ) -> SymbolStatsReport | None:
         timeframe = timeframe or self.stats.analysis_timeframe
-        bars = self.store.get_recent_bars(symbol, timeframe, self.config.history_bars)
+        bars = self.store.get_recent_bars(symbol, timeframe, self.config.history_bars_for(timeframe))
         if len(bars) < self.stats.min_bars:
             logger.debug("Insufficient bars for %s %s: %d", symbol, timeframe, len(bars))
             return None

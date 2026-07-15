@@ -27,7 +27,7 @@ class DataManager:
         bars: int | None = None,
     ) -> list[dict]:
         timeframe = timeframe or self.config.stats.analysis_timeframe
-        bars = bars or self.config.history_bars
+        bars = bars or self.config.history_bars_for(timeframe)
         return self.store.get_recent_bars(symbol, timeframe, bars)
 
     def get_latest(self, symbols: list[str], timeframe: str | None = None) -> dict[str, float]:

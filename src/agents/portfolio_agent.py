@@ -110,7 +110,7 @@ class PortfolioAgent:
             return None
 
         timeframe = self.config.stats.signal_timeframe
-        bars = self.store.get_recent_bars(symbol, timeframe, self.config.history_bars)
+        bars = self.store.get_recent_bars(symbol, timeframe, self.config.history_bars_for(timeframe))
         if len(bars) < cfg.trend_ma_long:
             return None
 

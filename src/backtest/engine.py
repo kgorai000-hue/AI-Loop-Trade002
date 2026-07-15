@@ -7,12 +7,14 @@ from src.stats.performance import evaluate_returns
 from src.stats.returns import log_returns
 
 
-def signals_to_positions(signals: np.ndarray) -> np.ndarray:
+def signals_to_positions(signals: np.ndarray, *, zero_means_flat: bool = False) -> np.ndarray:
     """Map {-1,0,1} signals to positions with T+1 execution (Lesson 7.1)."""
     positions = np.zeros(len(signals))
     current = 0.0
     for idx in range(len(signals)):
-        if signals[idx] != 0:
+        if zero_means_flat:
+            current = float(signals[idx])
+        elif signals[idx] != 0:
             current = float(signals[idx])
         positions[idx] = current
     return positions
@@ -25,11 +27,16 @@ def run_backtest(
     cost_per_trade_pct: float = 0.0,
     risk_free_rate: float = 0.04,
     periods_per_year: int = 252,
+    *,
+    zero_means_flat: bool = False,
 ) -> BacktestResult:
     """
     Backtest with signal at bar T, execution at T+1 (no look-ahead).
 
     signals[i] uses data through bar i; PnL applies to return from bar i to i+1.
+
+    By default signal 0 means "hold previous position".
+    With zero_means_flat=True, signal 0 means flatten (used by trend+ADX sideways).
     """
     if len(closes) < 2 or len(signals) != len(closes):
         return _empty_result(strategy_name, cost_per_trade_pct, risk_free_rate, periods_per_year)
@@ -42,7 +49,10 @@ def run_backtest(
 
     prev_position = 0.0
     for idx in range(n):
-        position = float(signals[idx]) if signals[idx] != 0 else prev_position
+        if zero_means_flat:
+            position = float(signals[idx])
+        else:
+            position = float(signals[idx]) if signals[idx] != 0 else prev_position
         strategy_returns[idx] = position * bar_returns[idx]
 
         if position != prev_position and (position != 0.0 or prev_position != 0.0):
@@ -67,7 +77,7 @@ def run_backtest(
                 )
 
     perf = evaluate_returns(strategy_returns, risk_free_rate, periods_per_year)
-    positions = signals_to_positions(signals)
+    positions = signals_to_positions(signals, zero_means_flat=zero_means_flat)
 
     return BacktestResult(
         strategy_name=strategy_name,

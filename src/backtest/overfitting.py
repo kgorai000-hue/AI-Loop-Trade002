@@ -77,16 +77,25 @@ def _trend_return_with_params(
 
     signals = np.zeros(len(closes))
     min_bars = ma_long + 5
+    current = 0.0
+    sideways = float(cfg.adx_sideways_threshold)
     for idx in range(min_bars, len(closes)):
-        sig = evaluate_trend_following(
-            closes[:idx],
-            adx[:idx],
-            ma_short,
-            ma_long,
-            cfg.adx_trend_threshold,
-        )
-        if sig is not None:
-            signals[idx - 1] = 1.0 if sig.side.value == "buy" else -1.0
+        adx_slice = adx[:idx]
+        adx_val = float(adx_slice[-1]) if len(adx_slice) and not np.isnan(adx_slice[-1]) else 0.0
+        if adx_val < sideways:
+            current = 0.0
+        else:
+            sig = evaluate_trend_following(
+                closes[:idx],
+                adx_slice,
+                ma_short,
+                ma_long,
+                cfg.adx_trend_threshold,
+                adx_sideways_threshold=sideways,
+            )
+            if sig is not None:
+                current = 1.0 if sig.side.value == "buy" else -1.0
+        signals[idx - 1] = current
 
     bt = run_backtest(
         closes,
@@ -95,6 +104,7 @@ def _trend_return_with_params(
         cost_pct,
         config.indicators.risk_free_rate,
         config.trading.trading_days_per_year,
+        zero_means_flat=True,
     )
     return bt.performance.total_return
 

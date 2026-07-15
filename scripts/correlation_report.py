@@ -63,7 +63,7 @@ def main() -> int:
     setup_logging(config.log_level)
     store = OHLCVStore(config.storage.path)
     timeframe = config.stats.analysis_timeframe
-    bars = config.history_bars
+    bars = config.history_bars_for(timeframe)
 
     groups = config.symbol_groups
     indices = load_group_returns(store, groups.get("indices", []), timeframe, bars)

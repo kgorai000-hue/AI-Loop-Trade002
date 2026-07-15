@@ -68,7 +68,9 @@ class BacktestAgent:
         regime: MarketRegime | None = None,
     ) -> ValidationReport:
         timeframe = timeframe or self.config.stats.signal_timeframe
-        bars = self.store.get_recent_bars(symbol, timeframe, self.config.history_bars)
+        bars = self.store.get_recent_bars(
+            symbol, timeframe, self.config.history_bars_for(timeframe)
+        )
         if len(bars) < self.config.stats.min_bars:
             raise ValueError(f"Insufficient bars for {symbol} {timeframe}")
 
@@ -106,7 +108,9 @@ class BacktestAgent:
         regime: MarketRegime | None = None,
     ) -> StrategyValidationResult:
         timeframe = timeframe or self.config.stats.signal_timeframe
-        bars = self.store.get_recent_bars(symbol, timeframe, self.config.history_bars)
+        bars = self.store.get_recent_bars(
+            symbol, timeframe, self.config.history_bars_for(timeframe)
+        )
         if len(bars) < self.config.stats.min_bars:
             raise ValueError(f"Insufficient bars for {symbol} {timeframe}")
 
@@ -162,6 +166,7 @@ class BacktestAgent:
         bt_cfg = cfg.backtest
         rf = cfg.indicators.risk_free_rate
         periods = cfg.trading.trading_days_per_year
+        zero_means_flat = name == "trend_following"
 
         oos, backtest = evaluate_oos_split(
             closes,
@@ -173,6 +178,7 @@ class BacktestAgent:
             rf,
             periods,
             bt_cfg.min_oos_ratio,
+            zero_means_flat=zero_means_flat,
         )
 
         wf = walk_forward_validation(
@@ -185,6 +191,7 @@ class BacktestAgent:
             cost_pct,
             rf,
             periods,
+            zero_means_flat=zero_means_flat,
         )
 
         mc = monte_carlo_simulation(

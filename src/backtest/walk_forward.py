@@ -17,6 +17,8 @@ def walk_forward_validation(
     cost_pct: float,
     risk_free_rate: float,
     periods_per_year: int,
+    *,
+    zero_means_flat: bool = False,
 ) -> list[WalkForwardRound]:
     """Rolling walk-forward validation (Lesson 7.5)."""
     results: list[WalkForwardRound] = []
@@ -41,6 +43,7 @@ def walk_forward_validation(
             cost_pct,
             risk_free_rate,
             periods_per_year,
+            zero_means_flat=zero_means_flat,
         )
         test_bt = run_backtest(
             test_closes,
@@ -49,6 +52,7 @@ def walk_forward_validation(
             cost_pct,
             risk_free_rate,
             periods_per_year,
+            zero_means_flat=zero_means_flat,
         )
 
         results.append(

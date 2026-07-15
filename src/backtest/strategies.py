@@ -11,21 +11,38 @@ from src.strategies.trend_following import evaluate_trend_following
 
 
 def build_trend_signals(closes: np.ndarray, adx: np.ndarray, config: AppConfig) -> np.ndarray:
-    """Signals use data through bar i only (shifted for T+1 execution in engine)."""
+    """
+    Build trend positions using ADX dual thresholds.
+
+    - ADX >= trend_threshold: take MA direction (±1)
+    - ADX < sideways_threshold: flatten (0)
+    - between: hold previous position
+    """
     cfg = config.strategies
     signals = np.zeros(len(closes))
     min_bars = cfg.trend_ma_long + 5
+    current = 0.0
+    sideways = float(cfg.adx_sideways_threshold)
 
     for idx in range(min_bars, len(closes)):
-        sig = evaluate_trend_following(
-            closes[:idx],
-            adx[:idx],
-            cfg.trend_ma_short,
-            cfg.trend_ma_long,
-            cfg.adx_trend_threshold,
-        )
-        if sig is not None:
-            signals[idx - 1] = 1.0 if sig.side.value == "buy" else -1.0
+        adx_slice = adx[:idx]
+        adx_val = float(adx_slice[-1]) if len(adx_slice) and not np.isnan(adx_slice[-1]) else 0.0
+
+        if adx_val < sideways:
+            current = 0.0
+        else:
+            sig = evaluate_trend_following(
+                closes[:idx],
+                adx_slice,
+                cfg.trend_ma_short,
+                cfg.trend_ma_long,
+                cfg.adx_trend_threshold,
+                adx_sideways_threshold=sideways,
+            )
+            if sig is not None:
+                current = 1.0 if sig.side.value == "buy" else -1.0
+            # else: between sideways and trend -> hold current
+        signals[idx - 1] = current
 
     return signals
 

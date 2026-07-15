@@ -34,7 +34,6 @@ class DataAgent:
     ) -> SyncSummary:
         symbols = symbols or self.config.symbols
         timeframes = timeframes or self.config.timeframes
-        history_bars = history_bars or self.config.history_bars
 
         broker_server: str | None = None
         try:
@@ -60,7 +59,8 @@ class DataAgent:
         for symbol in symbols:
             for timeframe in timeframes:
                 try:
-                    result = self.sync_symbol(symbol, timeframe, history_bars, ingested_at)
+                    target_bars = history_bars or self.config.history_bars_for(timeframe)
+                    result = self.sync_symbol(symbol, timeframe, target_bars, ingested_at)
                     results.append(result)
                     total_stored += result.stored
                     total_rejected += result.rejected
@@ -99,24 +99,60 @@ class DataAgent:
     ) -> FetchResult:
         resolved = self.connector.ensure_symbol(symbol)
         stored_count = self.store.count_bars(resolved, timeframe)
-        last_bar_time = self.store.get_last_bar_time(resolved, timeframe)
-        if stored_count < history_bars:
-            last_bar_time = None
-
-        fetch_result = self.fetcher.fetch(
-            symbol=symbol,
-            timeframe=timeframe,
-            count=history_bars,
-            last_bar_time=last_bar_time,
-        )
         ingested_at = ingested_at or int(time.time())
 
-        for bar in fetch_result.bars:
+        fetched_batches: list[tuple[list[BarRecord], str, int]] = []
+
+        if stored_count < history_bars:
+            backfill = self.fetcher.fetch_deep(symbol, timeframe, history_bars)
+            fetched_batches.append((backfill.bars, backfill.mode, backfill.attempts))
+            logger.info(
+                "Backfill %s %s: target=%d stored_before=%d fetched=%d",
+                resolved,
+                timeframe,
+                history_bars,
+                stored_count,
+                len(backfill.bars),
+            )
+
+        last_bar_time = self.store.get_last_bar_time(resolved, timeframe)
+        if last_bar_time is not None:
+            incremental = self.fetcher.fetch(
+                symbol=symbol,
+                timeframe=timeframe,
+                count=min(history_bars, 1000),
+                last_bar_time=last_bar_time,
+            )
+            if incremental.bars:
+                fetched_batches.append(
+                    (incremental.bars, incremental.mode, incremental.attempts)
+                )
+
+        if not fetched_batches:
+            fetch_result = self.fetcher.fetch_deep(symbol, timeframe, history_bars)
+            fetched_batches.append((fetch_result.bars, fetch_result.mode, fetch_result.attempts))
+
+        all_bars: list[BarRecord] = []
+        mode = fetched_batches[-1][1]
+        attempts = max(batch[2] for batch in fetched_batches)
+        seen_times: set[int] = set()
+        for batch_bars, batch_mode, _ in fetched_batches:
+            for bar in batch_bars:
+                if bar.time in seen_times:
+                    continue
+                seen_times.add(bar.time)
+                all_bars.append(bar)
+            if batch_mode == "incremental":
+                mode = "incremental"
+            elif mode != "incremental":
+                mode = batch_mode
+
+        for bar in all_bars:
             bar.source = self.data_source
             bar.ingested_at = ingested_at
 
-        valid_bars, rejections = filter_valid_bars(fetch_result.bars, self.quality_cfg)
-        rejected = len(fetch_result.bars) - len(valid_bars)
+        valid_bars, rejections = filter_valid_bars(all_bars, self.quality_cfg)
+        rejected = len(all_bars) - len(valid_bars)
 
         if rejections:
             for note in rejections[:5]:
@@ -136,22 +172,26 @@ class DataAgent:
         result = FetchResult(
             symbol=resolved,
             timeframe=timeframe,
-            fetched=len(fetch_result.bars),
+            fetched=len(all_bars),
             stored=stored,
             rejected=rejected,
-            mode=fetch_result.mode,
+            mode=mode,
             quality=quality,
             rejection_notes=rejections,
         )
+        final_count = self.store.count_bars(resolved, timeframe)
         logger.info(
-            "Synced %s %s [%s]: fetched=%d stored=%d rejected=%d attempts=%d valid=%s",
+            "Synced %s %s [%s]: fetched=%d stored=%d rejected=%d attempts=%d "
+            "total_bars=%d target=%d valid=%s",
             resolved,
             timeframe,
-            fetch_result.mode,
+            mode,
             result.fetched,
             result.stored,
             result.rejected,
-            fetch_result.attempts,
+            attempts,
+            final_count,
+            history_bars,
             quality.is_valid,
         )
         return result

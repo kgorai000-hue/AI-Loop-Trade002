@@ -143,7 +143,7 @@ class HedgingAgent:
         benchmark_bars = self.store.get_recent_bars(
             self.hedging.market_benchmark,
             self.config.stats.analysis_timeframe,
-            self.config.history_bars,
+            self.config.history_bars_for(self.config.stats.analysis_timeframe),
         )
         bench_closes = [float(b["close"]) for b in benchmark_bars]
 
@@ -188,7 +188,7 @@ class HedgingAgent:
         bars = self.store.get_recent_bars(
             symbol,
             self.config.stats.analysis_timeframe,
-            self.config.history_bars,
+            self.config.history_bars_for(self.config.stats.analysis_timeframe),
         )
         if len(bars) < self.hedging.min_beta_observations or len(bench_closes) < self.hedging.min_beta_observations:
             return self.hedging.default_symbol_beta

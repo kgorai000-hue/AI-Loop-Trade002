@@ -39,7 +39,7 @@ def main() -> int:
 
     symbols = args.symbol or config.symbols
     timeframes = args.timeframe or config.timeframes
-    history_bars = args.bars or config.history_bars
+    history_bars = args.bars
 
     store = OHLCVStore(config.storage.path)
     lineage = SyncRunStore(config.storage.path)
@@ -53,7 +53,12 @@ def main() -> int:
         print(f"  source: {config.data.source} (MT5 only, Lesson 06)")
         print(f"  symbols: {len(symbols)}")
         print(f"  timeframes: {', '.join(timeframes)}")
-        print(f"  bars: {history_bars}")
+        if history_bars:
+            print(f"  bars: {history_bars} (override, all timeframes)")
+        else:
+            print("  bars per timeframe:")
+            for tf in timeframes:
+                print(f"    {tf:4} -> {config.history_bars_for(tf)}")
         print(f"  database: {store.db_path}")
 
         summary = agent.sync_all(

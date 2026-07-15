@@ -39,7 +39,7 @@ def main() -> int:
     regime_agent = RegimeAgent(config, store)
 
     timeframe = args.timeframe or config.stats.signal_timeframe
-    bars = store.get_recent_bars(args.symbol, timeframe, config.history_bars)
+    bars = store.get_recent_bars(args.symbol, timeframe, config.history_bars_for(timeframe))
     if len(bars) < config.stats.min_bars:
         print(f"ERROR: insufficient bars for {args.symbol}")
         return 1

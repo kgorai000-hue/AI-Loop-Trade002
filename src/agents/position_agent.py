@@ -89,7 +89,7 @@ class PositionAgent:
         bars = self.store.get_recent_bars(
             symbol,
             self.config.stats.signal_timeframe,
-            self.config.history_bars,
+            self.config.history_bars_for(self.config.stats.signal_timeframe),
         )
         if len(bars) < self.config.stats.min_bars:
             return None

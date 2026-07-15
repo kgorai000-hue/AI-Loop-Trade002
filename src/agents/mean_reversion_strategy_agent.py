@@ -33,7 +33,7 @@ class MeanReversionStrategyAgent:
             return None
 
         timeframe = timeframe or self.config.stats.signal_timeframe
-        bars = self.store.get_recent_bars(symbol, timeframe, self.config.history_bars)
+        bars = self.store.get_recent_bars(symbol, timeframe, self.config.history_bars_for(timeframe))
         if len(bars) < self.config.stats.min_bars:
             return None
 

@@ -56,11 +56,11 @@ def main() -> int:
     print(f"\n=== ML Training Report (Lesson 09) ===")
     print(f"  label horizon     : {config.ml.label_horizon_bars} bars")
     print(f"  label threshold   : {config.ml.label_threshold:.3%}")
-    print(f"  recommended model : {recommend_model_type(config.history_bars, config.ml)}")
+    print(f"  recommended model : {recommend_model_type(config.history_bars_for(timeframe), config.ml)}")
 
     viable_count = 0
     for symbol in symbols:
-        bars = store.get_recent_bars(symbol, timeframe, config.history_bars)
+        bars = store.get_recent_bars(symbol, timeframe, config.history_bars_for(timeframe))
         if len(bars) < config.stats.min_bars:
             print(f"\n--- {symbol} --- insufficient bars")
             continue

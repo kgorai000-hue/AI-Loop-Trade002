@@ -157,6 +157,42 @@ def evaluate_trial(
     return TrialEvaluation(TrialVerdict.TIER_A, True, False, False, reasons)
 
 
+def wf_avg_test_sharpe(result: StrategyValidationResult) -> float:
+    return _wf_avg_test_sharpe(result)
+
+
+def param_all_stable(result: StrategyValidationResult) -> bool:
+    return _param_all_stable(result)
+
+
+def should_stop_baseline_degradation(
+    initial_baseline_wf_sharpe: float,
+    spec_best_wf_sharpe: float,
+    loop_cfg: LoopEngineeringConfig,
+) -> tuple[bool, str]:
+    """PDF: stop parameter loop if best value is still far below initial baseline."""
+    threshold = initial_baseline_wf_sharpe - loop_cfg.baseline_wf_sharpe_stop_delta
+    if spec_best_wf_sharpe < threshold:
+        return (
+            True,
+            f"best WF Sharpe {spec_best_wf_sharpe:.2f} < initial baseline "
+            f"{initial_baseline_wf_sharpe:.2f} - {loop_cfg.baseline_wf_sharpe_stop_delta}",
+        )
+    return False, ""
+
+
+def should_stop_all_unstable(
+    stabilities: list[bool],
+    loop_cfg: LoopEngineeringConfig,
+) -> tuple[bool, str]:
+    """PDF: stop when every tested value has unstable parameter sensitivity."""
+    if not loop_cfg.stop_on_all_unstable:
+        return False, ""
+    if stabilities and not any(stabilities):
+        return True, "all tested values had unstable parameter sensitivity"
+    return False, ""
+
+
 def summarize_metrics(result: StrategyValidationResult, timeframe: str, config: AppConfig) -> dict[str, float]:
     perf = result.backtest.performance
     return {
@@ -171,4 +207,5 @@ def summarize_metrics(result: StrategyValidationResult, timeframe: str, config: 
         "mc_p5": result.monte_carlo.percentile_5,
         "gate_passes": float(_gate_pass_count(result)),
         "min_trades_required": float(min_trades_for_timeframe(timeframe, config.loop_engineering)),
+        "param_sensitivity_stable": 1.0 if _param_all_stable(result) else 0.0,
     }
