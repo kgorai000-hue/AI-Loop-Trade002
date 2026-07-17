@@ -3,7 +3,7 @@ from __future__ import annotations
 import numpy as np
 
 from src.backtest.types import BacktestResult, TradeRecord
-from src.stats.performance import evaluate_returns
+from src.stats.performance import evaluate_returns, round_trip_pnls
 from src.stats.returns import log_returns
 
 
@@ -26,7 +26,7 @@ def run_backtest(
     strategy_name: str,
     cost_per_trade_pct: float = 0.0,
     risk_free_rate: float = 0.04,
-    periods_per_year: int = 252,
+    periods_per_year: float = 252,
     *,
     zero_means_flat: bool = False,
 ) -> BacktestResult:
@@ -37,6 +37,9 @@ def run_backtest(
 
     By default signal 0 means "hold previous position".
     With zero_means_flat=True, signal 0 means flatten (used by trend+ADX sideways).
+
+    Performance.trades / win_rate / profit_factor are round-trip based
+    (continuous non-flat position stretches), not non-zero bar counts.
     """
     if len(closes) < 2 or len(signals) != len(closes):
         return _empty_result(strategy_name, cost_per_trade_pct, risk_free_rate, periods_per_year)
@@ -44,6 +47,7 @@ def run_backtest(
     bar_returns = log_returns(closes)
     n = len(bar_returns)
     strategy_returns = np.zeros(n)
+    held_positions = np.zeros(n)
     trades: list[TradeRecord] = []
     total_cost = 0.0
 
@@ -53,6 +57,7 @@ def run_backtest(
             position = float(signals[idx])
         else:
             position = float(signals[idx]) if signals[idx] != 0 else prev_position
+        held_positions[idx] = position
         strategy_returns[idx] = position * bar_returns[idx]
 
         if position != prev_position and (position != 0.0 or prev_position != 0.0):
@@ -76,7 +81,13 @@ def run_backtest(
                     f"Look-ahead detected: signal_bar {trade.signal_bar} >= execution_bar {trade.execution_bar}"
                 )
 
-    perf = evaluate_returns(strategy_returns, risk_free_rate, periods_per_year)
+    trade_pnls = round_trip_pnls(strategy_returns, held_positions)
+    perf = evaluate_returns(
+        strategy_returns,
+        risk_free_rate,
+        periods_per_year,
+        trade_pnls=trade_pnls,
+    )
     positions = signals_to_positions(signals, zero_means_flat=zero_means_flat)
 
     return BacktestResult(
@@ -97,7 +108,7 @@ def run_backtest_from_scores(
     strategy_name: str,
     cost_per_trade_pct: float = 0.0,
     risk_free_rate: float = 0.04,
-    periods_per_year: int = 252,
+    periods_per_year: float = 252,
 ) -> BacktestResult:
     signals = np.zeros(len(closes))
     for idx in range(len(scores)):
@@ -119,9 +130,14 @@ def _empty_result(
     strategy_name: str,
     cost_per_trade_pct: float,
     risk_free_rate: float,
-    periods_per_year: int,
+    periods_per_year: float,
 ) -> BacktestResult:
-    perf = evaluate_returns(np.array([]), risk_free_rate, periods_per_year)
+    perf = evaluate_returns(
+        np.array([]),
+        risk_free_rate,
+        periods_per_year,
+        trade_pnls=np.array([]),
+    )
     return BacktestResult(
         strategy_name=strategy_name,
         returns=[],

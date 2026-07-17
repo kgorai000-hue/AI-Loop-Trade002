@@ -31,7 +31,7 @@ def max_drawdown(equity_curve: np.ndarray) -> float:
 def sharpe_ratio(
     returns: np.ndarray,
     risk_free_rate: float = 0.04,
-    periods_per_year: int = 252,
+    periods_per_year: float = 252,
 ) -> float:
     if len(returns) < 2 or np.std(returns, ddof=1) == 0:
         return 0.0
@@ -42,7 +42,7 @@ def sharpe_ratio(
 def sortino_ratio(
     returns: np.ndarray,
     risk_free_rate: float = 0.04,
-    periods_per_year: int = 252,
+    periods_per_year: float = 252,
 ) -> float:
     if len(returns) < 2:
         return 0.0
@@ -72,10 +72,44 @@ def profit_factor(returns: np.ndarray) -> float:
     return gains / losses
 
 
+def round_trip_pnls(strategy_returns: np.ndarray, positions: np.ndarray) -> np.ndarray:
+    """Sum strategy returns for each continuous non-flat position stretch.
+
+    `positions` must align with `strategy_returns` (one position per return bar).
+    An open position at the end is counted as one round-trip.
+    """
+    if len(strategy_returns) == 0 or len(positions) != len(strategy_returns):
+        return np.array([], dtype=float)
+
+    pnls: list[float] = []
+    start: int | None = None
+    side = 0.0
+    for idx, pos in enumerate(positions):
+        pos_f = float(pos)
+        if start is None:
+            if pos_f != 0.0:
+                start = idx
+                side = pos_f
+            continue
+        if pos_f != side:
+            pnls.append(float(np.sum(strategy_returns[start:idx])))
+            if pos_f != 0.0:
+                start = idx
+                side = pos_f
+            else:
+                start = None
+                side = 0.0
+    if start is not None:
+        pnls.append(float(np.sum(strategy_returns[start:])))
+    return np.asarray(pnls, dtype=float)
+
+
 def evaluate_returns(
     returns: np.ndarray,
     risk_free_rate: float = 0.04,
-    periods_per_year: int = 252,
+    periods_per_year: float = 252,
+    *,
+    trade_pnls: np.ndarray | None = None,
 ) -> PerformanceReport:
     if len(returns) == 0:
         return PerformanceReport(0, 0, 0, 0, 0, 0, 0, 0, 0.0)
@@ -84,9 +118,22 @@ def evaluate_returns(
     total_return = float(equity[-1] - 1.0)
     ann_return = annualize_return(total_return, len(returns), periods_per_year)
     mdd = max_drawdown(equity)
-    trades = int(np.sum(returns != 0))
-    wins = int(np.sum(returns > 0))
-    win_rate = wins / trades if trades else 0.0
+
+    if trade_pnls is None:
+        # Fallback for raw return series without position path: do not pretend
+        # non-zero bars are trades — leave trade metrics empty.
+        trades = 0
+        win_rate = 0.0
+        pf = 0.0
+    else:
+        trades = int(len(trade_pnls))
+        if trades:
+            wins = int(np.sum(trade_pnls > 0))
+            win_rate = wins / trades
+            pf = profit_factor(trade_pnls)
+        else:
+            win_rate = 0.0
+            pf = 0.0
 
     return PerformanceReport(
         total_return=total_return,
@@ -97,7 +144,7 @@ def evaluate_returns(
         calmar_ratio=calmar_ratio(ann_return, mdd),
         trades=trades,
         win_rate=win_rate,
-        profit_factor=profit_factor(returns),
+        profit_factor=pf,
     )
 
 

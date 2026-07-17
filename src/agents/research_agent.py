@@ -3,6 +3,7 @@ from __future__ import annotations
 import logging
 
 from src.core.config import AppConfig
+from src.core.history import periods_per_year_for_timeframe
 from src.core.types import SymbolStatsReport
 from src.data.store import OHLCVStore
 from src.features.divergence import detect_divergence
@@ -45,15 +46,14 @@ class ResearchAgent:
         if len(returns) < self.stats.min_bars - 1:
             return None
 
-        cum_log = cumulative_return(returns, method="log")
-        ann_return = annualize_return(
-            cum_log,
-            len(returns),
-            self.config.trading.trading_days_per_year,
+        periods = periods_per_year_for_timeframe(
+            timeframe, self.config.trading.trading_days_per_year
         )
+        cum_log = cumulative_return(returns, method="log")
+        ann_return = annualize_return(cum_log, len(returns), periods)
 
         daily_vol = volatility(returns, annualize=False)
-        ann_vol = volatility(returns, annualize=True, trading_days=self.config.trading.trading_days_per_year)
+        ann_vol = volatility(returns, annualize=True, trading_days=periods)
 
         ac1 = autocorrelation(returns, lag=1)
         ac5 = autocorrelation(returns, lag=5 if len(returns) > 5 else 1)
@@ -67,7 +67,7 @@ class ResearchAgent:
             vol_crisis=self.stats.regime_vol_crisis,
             vol_bull_max=self.stats.regime_vol_bull_max,
             lookback=self.stats.vol_window,
-            trading_days=self.config.trading.trading_days_per_year,
+            trading_days=periods,
         )
 
         features = self.engine.build_from_bars(symbol, bars, timeframe, regime)

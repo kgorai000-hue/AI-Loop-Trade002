@@ -1,6 +1,10 @@
 from __future__ import annotations
 
-from src.core.history import history_bars_for_timeframe, max_history_bars_for_timeframes
+from src.core.history import (
+    history_bars_for_timeframe,
+    max_history_bars_for_timeframes,
+    periods_per_year_for_timeframe,
+)
 
 
 def test_history_bars_for_h1_one_and_half_years() -> None:
@@ -42,3 +46,7 @@ def test_max_history_bars_for_timeframes() -> None:
         trading_days_per_year=252,
     )
     assert bars == 36288
+
+
+def test_periods_per_year_for_timeframe_m30() -> None:
+    assert periods_per_year_for_timeframe("M30") == 12096.0

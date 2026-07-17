@@ -179,11 +179,6 @@ def _verify_no_lookahead(backtest: BacktestResult) -> bool:
 
 
 def estimate_bar_span_years(n_bars: int, timeframe: str, trading_days: int = 252) -> float:
-    bars_per_day = {
-        "M15": 96,
-        "M30": 48,
-        "H1": 24,
-        "H4": 6,
-        "D1": 1,
-    }.get(timeframe.upper(), 24)
-    return n_bars / (bars_per_day * trading_days)
+    from src.core.history import bars_per_trading_day
+
+    return n_bars / (bars_per_trading_day(timeframe) * trading_days)

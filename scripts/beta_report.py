@@ -19,6 +19,7 @@ from src.backtest.strategies import (
     build_trend_signals,
 )
 from src.core.config import load_config
+from src.core.history import periods_per_year_for_timeframe
 from src.data.store import OHLCVStore
 from src.features.feature_vector import FeatureEngine
 from src.features.indicators import bars_to_arrays
@@ -71,7 +72,7 @@ def main() -> int:
     closes_arr = np.array(closes, dtype=float)
     cost_pct = estimate_round_trip_cost_pct(config)
     rf = config.indicators.risk_free_rate
-    periods = config.trading.trading_days_per_year
+    periods = periods_per_year_for_timeframe(timeframe, config.trading.trading_days_per_year)
 
     series = engine.compute_series(bars)
     adx = np.array(series["adx"]) if series else np.array([])

@@ -6,7 +6,7 @@ import numpy as np
 
 from src.backtest.engine import run_backtest
 from src.backtest.types import BacktestResult, OOSSplitResult
-from src.stats.performance import evaluate_returns, sharpe_ratio
+from src.stats.performance import evaluate_returns
 
 
 @dataclass

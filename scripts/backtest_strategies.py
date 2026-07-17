@@ -15,10 +15,10 @@ from src.backtest.costs import estimate_round_trip_cost_pct
 from src.backtest.engine import run_backtest
 from src.backtest.strategies import build_mean_reversion_signals, build_trend_signals
 from src.core.config import load_config
+from src.core.history import periods_per_year_for_timeframe
 from src.data.store import OHLCVStore
 from src.features.feature_vector import FeatureEngine
 from src.features.indicators import bars_to_arrays
-from src.stats.performance import evaluate_returns
 from src.strategies.pairs import backtest_pair_returns
 
 
@@ -29,14 +29,11 @@ def setup_logging(level: str) -> None:
     )
 
 
-def print_report(name: str, returns: np.ndarray, risk_free: float, periods: int) -> None:
-    if len(returns) == 0:
-        print(f"  {name:18} insufficient data")
-        return
-    perf = evaluate_returns(returns, risk_free, periods)
+def print_report(name: str, bt) -> None:
+    perf = bt.performance
     print(
         f"  {name:18} ret={perf.total_return:7.2%} sharpe={perf.sharpe_ratio:5.2f} "
-        f"mdd={perf.max_drawdown:6.2%} trades={perf.trades:4d}"
+        f"mdd={perf.max_drawdown:6.2%} round_trips={perf.trades:4d}"
     )
 
 
@@ -54,9 +51,9 @@ def main() -> int:
     engine = FeatureEngine(config)
     cost_pct = estimate_round_trip_cost_pct(config)
     rf = config.indicators.risk_free_rate
-    periods = config.trading.trading_days_per_year
 
     timeframe = args.timeframe or config.stats.signal_timeframe
+    periods = periods_per_year_for_timeframe(timeframe, config.trading.trading_days_per_year)
     bars = store.get_recent_bars(args.symbol, timeframe, config.history_bars_for(timeframe))
     if len(bars) < config.stats.min_bars:
         print(f"ERROR: insufficient bars for {args.symbol}")
@@ -70,14 +67,16 @@ def main() -> int:
     trend_sig = build_trend_signals(closes_arr, adx, config)
     mr_sig = build_mean_reversion_signals(bars, config)
 
-    trend_bt = run_backtest(closes_arr, trend_sig, "trend_following", cost_pct, rf, periods)
+    trend_bt = run_backtest(
+        closes_arr, trend_sig, "trend_following", cost_pct, rf, periods, zero_means_flat=True
+    )
     mr_bt = run_backtest(closes_arr, mr_sig, "mean_reversion", cost_pct, rf, periods)
 
     print(f"\n=== Strategy Backtest: {args.symbol} ({timeframe}) ===")
     print("  Method: T signal -> T+1 execution, cost-aware (Lesson 07)")
     print(f"  Round-trip cost: {cost_pct:.3f}% per position change\n")
-    print_report("trend_following", np.array(trend_bt.returns), rf, periods)
-    print_report("mean_reversion", np.array(mr_bt.returns), rf, periods)
+    print_report("trend_following", trend_bt)
+    print_report("mean_reversion", mr_bt)
 
     print("\n=== Pairs Backtest (legacy spread model) ===")
     cfg = config.strategies
@@ -93,7 +92,13 @@ def main() -> int:
         _, _, _, ca, _ = bars_to_arrays(bars_a)
         _, _, _, cb, _ = bars_to_arrays(bars_b)
         pair_ret = backtest_pair_returns(ca, cb, cfg.pair_lookback, cfg.pair_zscore_entry)
-        print_report(f"{sym_a}/{sym_b}", pair_ret, rf, periods)
+        from src.stats.performance import evaluate_returns
+
+        pair_perf = evaluate_returns(pair_ret, rf, periods, trade_pnls=None)
+        print(
+            f"  {sym_a}/{sym_b:12} ret={pair_perf.total_return:7.2%} "
+            f"sharpe={pair_perf.sharpe_ratio:5.2f} mdd={pair_perf.max_drawdown:6.2%}"
+        )
 
     print("\n  For full validation (Walk-Forward, Monte Carlo, gates):")
     print(f"  python scripts/run_backtest_validation.py --symbol {args.symbol}")

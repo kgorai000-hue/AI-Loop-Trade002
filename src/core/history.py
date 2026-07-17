@@ -13,6 +13,21 @@ BARS_PER_TRADING_DAY: dict[str, float] = {
 }
 
 
+def bars_per_trading_day(timeframe: str) -> float:
+    return float(BARS_PER_TRADING_DAY.get(timeframe.upper(), 24))
+
+
+def periods_per_year_for_timeframe(
+    timeframe: str,
+    trading_days_per_year: int = 252,
+) -> float:
+    """Number of bars per year for Sharpe / annualization of bar returns.
+
+    Example: M30 -> 252 * 48 = 12096 periods/year.
+    """
+    return float(trading_days_per_year) * bars_per_trading_day(timeframe)
+
+
 def history_bars_for_timeframe(
     timeframe: str,
     *,
@@ -26,8 +41,7 @@ def history_bars_for_timeframe(
     if history_bars_by_timeframe and tf in history_bars_by_timeframe:
         return int(history_bars_by_timeframe[tf])
     if history_years is not None and history_years > 0:
-        bars_per_day = BARS_PER_TRADING_DAY.get(tf, 24)
-        return int(history_years * trading_days_per_year * bars_per_day)
+        return int(history_years * trading_days_per_year * bars_per_trading_day(tf))
     return history_bars
 
 

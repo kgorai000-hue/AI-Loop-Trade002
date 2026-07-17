@@ -25,6 +25,7 @@ from src.backtest.types import (
 )
 from src.backtest.walk_forward import summarize_walk_forward, walk_forward_validation
 from src.core.config import AppConfig
+from src.core.history import periods_per_year_for_timeframe
 from src.core.types import MarketRegime
 from src.data.store import OHLCVStore
 from src.features.feature_vector import FeatureEngine
@@ -66,9 +67,10 @@ class BacktestAgent:
         symbol: str,
         timeframe: str | None = None,
         regime: MarketRegime | None = None,
+        bars: list | None = None,
     ) -> ValidationReport:
         timeframe = timeframe or self.config.stats.signal_timeframe
-        bars = self.store.get_recent_bars(
+        bars = bars or self.store.get_recent_bars(
             symbol, timeframe, self.config.history_bars_for(timeframe)
         )
         if len(bars) < self.config.stats.min_bars:
@@ -96,6 +98,7 @@ class BacktestAgent:
                     adx_for,
                     len(bars),
                     span_years,
+                    timeframe,
                 )
             )
         return report
@@ -106,9 +109,10 @@ class BacktestAgent:
         strategy_name: str,
         timeframe: str | None = None,
         regime: MarketRegime | None = None,
+        bars: list | None = None,
     ) -> StrategyValidationResult:
         timeframe = timeframe or self.config.stats.signal_timeframe
-        bars = self.store.get_recent_bars(
+        bars = bars or self.store.get_recent_bars(
             symbol, timeframe, self.config.history_bars_for(timeframe)
         )
         if len(bars) < self.config.stats.min_bars:
@@ -134,6 +138,7 @@ class BacktestAgent:
             adx_for,
             len(bars),
             span_years,
+            timeframe,
         )
 
     def _build_strategy_signals(
@@ -161,11 +166,14 @@ class BacktestAgent:
         adx: np.ndarray | None,
         n_bars: int,
         span_years: float,
+        timeframe: str,
     ) -> StrategyValidationResult:
         cfg = self.config
         bt_cfg = cfg.backtest
         rf = cfg.indicators.risk_free_rate
-        periods = cfg.trading.trading_days_per_year
+        periods = periods_per_year_for_timeframe(
+            timeframe, cfg.trading.trading_days_per_year
+        )
         zero_means_flat = name == "trend_following"
 
         oos, backtest = evaluate_oos_split(
@@ -209,6 +217,7 @@ class BacktestAgent:
                 cost_pct,
                 bt_cfg.param_sensitivity_pct,
                 bt_cfg.param_sensitivity_max_return_change,
+                timeframe=timeframe,
             )
 
         gate = evaluate_quality_gates(

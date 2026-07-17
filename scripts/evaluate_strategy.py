@@ -16,6 +16,7 @@ from src.backtest.costs import estimate_round_trip_cost_pct
 from src.backtest.engine import run_backtest
 from src.backtest.strategies import build_feature_score_signals
 from src.core.config import load_config
+from src.core.history import periods_per_year_for_timeframe
 from src.data.store import OHLCVStore
 from src.features.indicators import bars_to_arrays
 
@@ -58,7 +59,7 @@ def main() -> int:
         "feature_score",
         cost_pct,
         config.indicators.risk_free_rate,
-        config.trading.trading_days_per_year,
+        periods_per_year_for_timeframe(timeframe, config.trading.trading_days_per_year),
     )
     perf = result.performance
 
@@ -73,7 +74,8 @@ def main() -> int:
     print(f"  Sortino ratio     : {perf.sortino_ratio:.2f}")
     print(f"  max drawdown      : {perf.max_drawdown:.2%}")
     print(f"  Calmar ratio      : {perf.calmar_ratio:.2f}")
-    print(f"  trades (changes)  : {len(result.trades)}")
+    print(f"  round-trips       : {perf.trades}")
+    print(f"  position changes  : {len(result.trades)}")
     print(f"  win rate          : {perf.win_rate:.2%}")
     print("\n  For full validation: python scripts/run_backtest_validation.py")
     return 0

@@ -32,12 +32,17 @@ def cumulative_return(returns: np.ndarray, method: str = "log") -> float:
 
 def annualize_return(
     total_return: float,
-    days: int,
-    trading_days_per_year: int = 252,
+    n_periods: int,
+    periods_per_year: float = 252,
 ) -> float:
-    if days <= 0:
+    """Annualize a total return earned over ``n_periods`` bars.
+
+    ``periods_per_year`` must match the bar frequency
+    (e.g. M30 -> 252 * 48).
+    """
+    if n_periods <= 0:
         return 0.0
-    years = days / trading_days_per_year
+    years = n_periods / periods_per_year
     if years <= 0:
         return 0.0
     if total_return <= -1.0:
@@ -46,7 +51,7 @@ def annualize_return(
 
 
 def annualize_volatility(
-    daily_volatility: float,
-    trading_days_per_year: int = 252,
+    period_volatility: float,
+    periods_per_year: float = 252,
 ) -> float:
-    return daily_volatility * math.sqrt(trading_days_per_year)
+    return period_volatility * math.sqrt(periods_per_year)

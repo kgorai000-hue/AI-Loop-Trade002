@@ -22,8 +22,13 @@ def trend_parameter_sensitivity(
     cost_pct: float,
     perturbation: float = 0.20,
     max_return_change: float = 0.30,
+    timeframe: str | None = None,
 ) -> list[ParameterSensitivityResult]:
     """Test +/- perturbation on trend MA parameters."""
+    from src.core.history import periods_per_year_for_timeframe
+
+    tf = timeframe or config.stats.signal_timeframe
+    periods = periods_per_year_for_timeframe(tf, config.trading.trading_days_per_year)
     cfg = config.strategies
     base_signals = build_trend_signals(closes, adx, config)
     base = run_backtest(
@@ -32,7 +37,8 @@ def trend_parameter_sensitivity(
         "trend",
         cost_pct,
         config.indicators.risk_free_rate,
-        config.trading.trading_days_per_year,
+        periods,
+        zero_means_flat=True,
     )
     base_ret = base.performance.total_return
 
@@ -41,8 +47,12 @@ def trend_parameter_sensitivity(
         ("ma_short", cfg.trend_ma_short, max(2, int(cfg.trend_ma_short * (1 - perturbation))), int(cfg.trend_ma_short * (1 + perturbation))),
         ("ma_long", cfg.trend_ma_long, max(5, int(cfg.trend_ma_long * (1 - perturbation))), int(cfg.trend_ma_long * (1 + perturbation))),
     ]:
-        low_ret = _trend_return_with_params(closes, adx, config, cost_pct, param_name, low_val)
-        high_ret = _trend_return_with_params(closes, adx, config, cost_pct, param_name, high_val)
+        low_ret = _trend_return_with_params(
+            closes, adx, config, cost_pct, param_name, low_val, periods
+        )
+        high_ret = _trend_return_with_params(
+            closes, adx, config, cost_pct, param_name, high_val, periods
+        )
         max_change = max(
             abs(low_ret - base_ret) / max(abs(base_ret), 1e-8),
             abs(high_ret - base_ret) / max(abs(base_ret), 1e-8),
@@ -68,6 +78,7 @@ def _trend_return_with_params(
     cost_pct: float,
     param_name: str,
     value: int,
+    periods_per_year: float,
 ) -> float:
     cfg = config.strategies
     ma_short = value if param_name == "ma_short" else cfg.trend_ma_short
@@ -103,7 +114,7 @@ def _trend_return_with_params(
         "trend_sensitivity",
         cost_pct,
         config.indicators.risk_free_rate,
-        config.trading.trading_days_per_year,
+        periods_per_year,
         zero_means_flat=True,
     )
     return bt.performance.total_return

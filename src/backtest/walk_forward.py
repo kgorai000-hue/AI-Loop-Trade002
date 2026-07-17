@@ -4,7 +4,6 @@ import numpy as np
 
 from src.backtest.engine import run_backtest
 from src.backtest.types import WalkForwardRound
-from src.stats.performance import evaluate_returns
 
 
 def walk_forward_validation(

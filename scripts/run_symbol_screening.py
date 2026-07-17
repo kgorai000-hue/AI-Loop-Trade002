@@ -37,6 +37,22 @@ BEST_MR_RSI_BY_SYMBOL: dict[str, tuple[float, float]] = {
     "USDJPY": (35.0, 65.0),
 }
 
+# Best BB entry bands from M30 nogate comparison (return-max; RSI fixed to best map)
+BEST_MR_BB_BY_SYMBOL: dict[str, tuple[float, float]] = {
+    "#US30": (0.15, 0.85),
+    "#USSPX500": (0.15, 0.85),
+    "#USNDAQ100": (0.20, 0.80),
+    "#Japan225": (0.10, 0.90),
+    "#Germany40": (0.10, 0.90),
+    "#UK100": (0.20, 0.80),
+    "GOLD": (0.10, 0.90),
+    "SILVER": (0.15, 0.85),
+    "WTI": (0.15, 0.85),
+    "EURUSD": (0.15, 0.85),
+    "GBPUSD": (0.15, 0.85),
+    "USDJPY": (0.15, 0.85),
+}
+
 
 def setup_logging(level: str) -> None:
     logging.basicConfig(
@@ -77,6 +93,7 @@ def validate_symbol_sequential(
     *,
     ignore_gates: bool = False,
     rsi_by_symbol: dict[str, tuple[float, float]] | None = None,
+    bb_by_symbol: dict[str, tuple[float, float]] | None = None,
 ) -> tuple[list[ValidationReport | None], list[str]]:
     agent = BacktestAgent(config, store)
     regime_agent = RegimeAgent(config, store)
@@ -84,15 +101,20 @@ def validate_symbol_sequential(
     errors: list[str] = []
 
     for idx, symbol in enumerate(symbols, start=1):
+        notes: list[str] = []
         if rsi_by_symbol and symbol in rsi_by_symbol:
             oversold, overbought = rsi_by_symbol[symbol]
             config.strategies.mr_rsi_oversold = oversold
             config.strategies.mr_rsi_overbought = overbought
-            rsi_note = f" RSI={oversold:g}/{overbought:g}"
-        else:
-            rsi_note = ""
+            notes.append(f"RSI={oversold:g}/{overbought:g}")
+        if bb_by_symbol and symbol in bb_by_symbol:
+            low, high = bb_by_symbol[symbol]
+            config.strategies.mr_bb_entry_low = low
+            config.strategies.mr_bb_entry_high = high
+            notes.append(f"BB={low:g}/{high:g}")
+        note = f" {' '.join(notes)}" if notes else ""
         print(
-            f"\n[{idx}/{len(symbols)}] Validating {symbol} {timeframe}{rsi_note} ...",
+            f"\n[{idx}/{len(symbols)}] Validating {symbol} {timeframe}{note} ...",
             flush=True,
         )
         try:
@@ -303,6 +325,11 @@ def main() -> int:
         action="store_true",
         help="Apply per-symbol best RSI from prior M30 screening (overrides --mr-rsi)",
     )
+    parser.add_argument(
+        "--use-best-bb-map",
+        action="store_true",
+        help="Apply per-symbol best BB entry from prior M30 screening (overrides --bb-entry)",
+    )
     args = parser.parse_args()
 
     mr_rsi: tuple[float, float] | None = None
@@ -329,6 +356,11 @@ def main() -> int:
         rsi_by_symbol = BEST_MR_RSI_BY_SYMBOL
         mr_rsi = None
 
+    bb_by_symbol: dict[str, tuple[float, float]] | None = None
+    if args.use_best_bb_map:
+        bb_by_symbol = BEST_MR_BB_BY_SYMBOL
+        bb_entry = None
+
     config = load_config()
     setup_logging(config.log_level)
     apply_screening_config(
@@ -351,9 +383,12 @@ def main() -> int:
         rsi_tag = f"_rsi{int(mr_rsi[0])}{int(mr_rsi[1])}"
     else:
         rsi_tag = ""
-    bb_tag = (
-        f"_bb{int(bb_entry[0]*100):02d}{int(bb_entry[1]*100):02d}" if bb_entry else ""
-    )
+    if args.use_best_bb_map:
+        bb_tag = "_bbbest"
+    elif bb_entry:
+        bb_tag = f"_bb{int(bb_entry[0]*100):02d}{int(bb_entry[1]*100):02d}"
+    else:
+        bb_tag = ""
     output_path = Path(
         args.output
         or PROJECT_ROOT
@@ -370,7 +405,9 @@ def main() -> int:
         print("  MR RSI     : per-symbol best map (from prior M30 screening)")
     elif mr_rsi:
         print(f"  MR RSI     : {mr_rsi[0]}/{mr_rsi[1]} (oversold/overbought)")
-    if bb_entry:
+    if args.use_best_bb_map:
+        print("  BB entry   : per-symbol best map (from prior M30 screening)")
+    elif bb_entry:
         print(f"  BB entry   : {bb_entry[0]}/{bb_entry[1]} (low/high)")
     else:
         print(
@@ -386,6 +423,7 @@ def main() -> int:
         timeframe,
         ignore_gates=args.ignore_gates,
         rsi_by_symbol=rsi_by_symbol,
+        bb_by_symbol=bb_by_symbol,
     )
 
     summary = build_summary_rows(
@@ -413,8 +451,9 @@ def main() -> int:
         "mr_rsi_mode": "best_map" if args.use_best_rsi_map else ("uniform" if mr_rsi else "default"),
         "mr_rsi_oversold": str(mr_rsi[0]) if mr_rsi else ("map" if args.use_best_rsi_map else "default"),
         "mr_rsi_overbought": str(mr_rsi[1]) if mr_rsi else ("map" if args.use_best_rsi_map else "default"),
-        "bb_entry_low": str(bb_entry[0]) if bb_entry else str(config.strategies.mr_bb_entry_low),
-        "bb_entry_high": str(bb_entry[1]) if bb_entry else str(config.strategies.mr_bb_entry_high),
+        "bb_entry_mode": "best_map" if args.use_best_bb_map else ("uniform" if bb_entry else "default"),
+        "bb_entry_low": str(bb_entry[0]) if bb_entry else ("map" if args.use_best_bb_map else str(config.strategies.mr_bb_entry_low)),
+        "bb_entry_high": str(bb_entry[1]) if bb_entry else ("map" if args.use_best_bb_map else str(config.strategies.mr_bb_entry_high)),
         "cells_pass_ge1": str(sum(1 for r in summary if r.get("n_pass", 0) >= 1)),
         "note": note,
     }
