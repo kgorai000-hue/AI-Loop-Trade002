@@ -1,11 +1,15 @@
+# AI-Loop-Trade002 — AutoTrade000 base + Anthropic Maker/Checker/Validator (planned)
+# Primary timeframe: M30. Symbol capacity: up to 12 (configured below).
+
 broker:
-  name: PxPro
+  name: FxPro
   account_type: demo
 
 mt5:
   path: null
   timeout_ms: 60000
 
+# Up to 12 symbols total (indices + commodities + forex). Names are swappable.
 symbols:
   indices:
     - "#US30"
@@ -24,12 +28,12 @@ symbols:
     - USDJPY
 
 data:
-  default_timeframe: H1
+  default_timeframe: M30
   history_years: 1.5
   history_bars: 9000
   timeframes:
-    - M15
     - M30
+    - M15
     - H1
     - H4
     - D1
@@ -59,7 +63,7 @@ trading:
   trades_per_day: null
   trading_days_per_year: 252
   default_lots: 0.1
-  primary_timeframe: H1
+  primary_timeframe: M30
   dry_run: true
 
 costs:
@@ -107,7 +111,7 @@ logging:
 # Lesson 03: 統計分析設定
 stats:
   analysis_timeframe: D1
-  signal_timeframe: H1
+  signal_timeframe: M30
   min_bars: 60
   vol_window: 20
   regime_vol_crisis: 0.40
@@ -215,6 +219,24 @@ loop_engineering:
   stop_on_all_unstable: true
   stop_on_all_strategies_gate_fail: true
 
+# Maker → Checker → Validator (Anthropic). Falls back to grid if no API key.
+intelligence:
+  enabled: true
+  state_dir: state
+  maker_model: claude-sonnet-4-5
+  checker_model: claude-opus-4-8
+  maker_candidates: 6
+  max_retries: 5
+  enable_prompt_cache: true
+  default_strategy: feature_score
+  loop:
+    poll_seconds: 30
+    review_weekday: 5          # 0=Mon ... 5=Sat (UTC)
+    review_hour_utc: 6
+    sharpe_degrade_trigger: 0.20
+    run_pipeline_on_bar: true
+    sync_on_poll: true
+
 # Lesson 08: Beta 分解とヘッジ（リテールは dry-run のみ）
 hedging:
   enabled: true
@@ -294,6 +316,9 @@ ops:
 
 # Lesson 21: project integration and graduation path
 project:
+  name: AI-Loop-Trade002
+  max_symbols: 12
+  primary_timeframe: M30
   graduation_stage: paper          # backtest | paper | small_live | scale_up
   min_backtest_sharpe: 1.0
   max_backtest_drawdown_pct: 20.0
@@ -303,7 +328,7 @@ project:
 trade_log:
   enabled: true
   db_path: data/trade_log.sqlite
-  agent_version: mt5_loop_v1
+  agent_version: ai_loop_trade002_v1
 
 # Lesson 11: マルチエージェント協調（MetaAgent、仲裁、並列分析）
 multi_agent:

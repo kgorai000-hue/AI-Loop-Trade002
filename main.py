@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Multi-Agent Trading System entry point (Lesson 21)."""
+"""AI-Loop-Trade002 entry point — multi-agent pipeline + intelligence loop."""
 
 from __future__ import annotations
 
 import argparse
+import json
 import logging
 import sys
 from pathlib import Path
@@ -15,6 +16,7 @@ if str(PROJECT_ROOT) not in sys.path:
 from src.core.config import load_config
 from src.core.mt5_connector import MT5Connector
 from src.data.store import OHLCVStore
+from src.intelligence.loop import IntelligenceLoop, apply_state_overrides
 from src.system.runner import TradingSystem
 
 
@@ -32,6 +34,10 @@ def cmd_run(args: argparse.Namespace) -> int:
     if not config.trading.dry_run and config.project.graduation_stage == "paper":
         print("ERROR: graduation_stage=paper requires trading.dry_run=true")
         return 1
+
+    # Single-symbol runs apply adopted STATE params.
+    if args.symbol and len(args.symbol) == 1:
+        config = apply_state_overrides(config, args.symbol[0])
 
     connector = MT5Connector(config)
     store = OHLCVStore(config.storage.path)
@@ -97,9 +103,112 @@ def cmd_status(args: argparse.Namespace) -> int:
     return print_system_status(paper_only=args.paper_only)
 
 
+def _resolve_symbols(config, symbols: list[str] | None) -> list[str]:
+    if symbols:
+        return symbols
+    return list(config.symbols)
+
+
+def cmd_optimize(args: argparse.Namespace) -> int:
+    """Maker->Checker->Validator for one or more symbols (grid fallback without API key)."""
+    config = load_config()
+    setup_logging(config.log_level)
+
+    if not config.intelligence.enabled:
+        print("ERROR: intelligence.enabled is false in settings.yaml")
+        return 1
+
+    store = OHLCVStore(config.storage.path)
+    strategy = args.strategy or config.intelligence.default_strategy
+    timeframe = (args.timeframe or config.trading.primary_timeframe or "M30").upper()
+    symbols = _resolve_symbols(config, args.symbol)
+
+    results = []
+    exit_code = 0
+    for symbol in symbols:
+        print(f"\n=== optimize {symbol} {timeframe} ({strategy}) ===")
+        loop = IntelligenceLoop(
+            config,
+            store,
+            symbol=symbol,
+            strategy=strategy,
+            timeframe=timeframe,
+        )
+        outcome = loop.run()
+        payload = {
+            "symbol": outcome.symbol,
+            "strategy": outcome.strategy,
+            "timeframe": outcome.timeframe,
+            "path": outcome.path,
+            "accepted": outcome.accepted,
+            "params": outcome.params,
+            "metrics": outcome.metrics,
+            "message": outcome.message,
+            "trials": len(outcome.trials),
+        }
+        results.append(payload)
+        print(json.dumps(payload, ensure_ascii=False, indent=2, default=str))
+        if not outcome.accepted and outcome.path == "error":
+            exit_code = 1
+
+    if args.json and len(results) > 1:
+        print(json.dumps(results, ensure_ascii=False, indent=2, default=str))
+    return exit_code
+
+
+def cmd_loop(args: argparse.Namespace) -> int:
+    """Resident M30 poll + weekend review/optimize loop."""
+    from src.intelligence.resident import ResidentLoopEngine
+
+    config = load_config()
+    setup_logging(config.log_level)
+
+    if not config.intelligence.enabled:
+        print("ERROR: intelligence.enabled is false in settings.yaml")
+        return 1
+
+    engine = ResidentLoopEngine(
+        config,
+        symbols=args.symbol,
+        strategy=args.strategy,
+        timeframe=args.timeframe,
+    )
+    engine.run_forever()
+    return 0
+
+
+def cmd_review(args: argparse.Namespace) -> int:
+    """Force weekend review sub-loop once (degraded -> optimize)."""
+    from src.intelligence.resident import ResidentLoopEngine
+
+    config = load_config()
+    setup_logging(config.log_level)
+
+    if not config.intelligence.enabled:
+        print("ERROR: intelligence.enabled is false in settings.yaml")
+        return 1
+
+    engine = ResidentLoopEngine(
+        config,
+        symbols=args.symbol,
+        strategy=args.strategy,
+        timeframe=args.timeframe,
+    )
+    try:
+        engine.start()
+        outcomes = engine.review_subloop()
+        print(json.dumps(outcomes, ensure_ascii=False, indent=2, default=str))
+        return 0 if all(o.get("ok") for o in outcomes) else 1
+    except Exception as exc:
+        print(f"ERROR: {exc}")
+        return 1
+    finally:
+        engine.stop()
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(
-        description="Multi-Agent Trading System - modular monolith (Lesson 21)"
+        description="AI-Loop-Trade002 - multi-agent pipeline + Maker/Checker/Validator"
     )
     sub = parser.add_subparsers(dest="command")
 
@@ -115,6 +224,34 @@ def main() -> int:
     status_p = sub.add_parser("status", help="Show architecture and checklist")
     status_p.add_argument("--paper-only", action="store_true")
     status_p.set_defaults(func=cmd_status)
+
+    opt_p = sub.add_parser(
+        "optimize",
+        help="Maker->Checker->Validator param update (grid fallback if no API key)",
+    )
+    opt_p.add_argument("--symbol", action="append", help="Symbol(s); default=all configured")
+    opt_p.add_argument("--strategy", default=None, help="Backtest strategy name")
+    opt_p.add_argument("--timeframe", default="M30", help="Timeframe (default M30)")
+    opt_p.add_argument("--json", action="store_true", help="Emit combined JSON for multi-symbol")
+    opt_p.set_defaults(func=cmd_optimize)
+
+    loop_p = sub.add_parser(
+        "loop",
+        help="Resident M30 poll + weekend review/optimize (Ctrl+C to stop)",
+    )
+    loop_p.add_argument("--symbol", action="append", help="Optional subset of symbols")
+    loop_p.add_argument("--strategy", default=None)
+    loop_p.add_argument("--timeframe", default="M30")
+    loop_p.set_defaults(func=cmd_loop)
+
+    rev_p = sub.add_parser(
+        "review",
+        help="Force review once (degraded metrics -> optimize)",
+    )
+    rev_p.add_argument("--symbol", action="append", help="Optional subset of symbols")
+    rev_p.add_argument("--strategy", default=None)
+    rev_p.add_argument("--timeframe", default="M30")
+    rev_p.set_defaults(func=cmd_review)
 
     args = parser.parse_args()
     if not args.command:

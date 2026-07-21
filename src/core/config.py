@@ -16,7 +16,7 @@ LOCAL_SETTINGS_PATH = CONFIG_DIR / "settings.local.yaml"
 
 TRADING_PROFILES: dict[str, dict[str, int | str]] = {
     "low": {"trades_per_day": 2, "primary_timeframe": "D1"},
-    "medium": {"trades_per_day": 8, "primary_timeframe": "H1"},
+    "medium": {"trades_per_day": 8, "primary_timeframe": "M30"},
     "high": {"trades_per_day": 20, "primary_timeframe": "M15"},
 }
 
@@ -245,10 +245,36 @@ class TradeLogConfig:
 
 @dataclass
 class ProjectConfig:
+    name: str
+    max_symbols: int
+    primary_timeframe: str
     graduation_stage: str
     min_backtest_sharpe: float
     max_backtest_drawdown_pct: float
     sync_before_run: bool
+
+
+@dataclass
+class ResidentLoopConfig:
+    poll_seconds: int
+    review_weekday: int
+    review_hour_utc: int
+    sharpe_degrade_trigger: float
+    run_pipeline_on_bar: bool
+    sync_on_poll: bool
+
+
+@dataclass
+class IntelligenceConfig:
+    enabled: bool
+    state_dir: str
+    maker_model: str
+    checker_model: str
+    maker_candidates: int
+    max_retries: int
+    enable_prompt_cache: bool
+    default_strategy: str
+    loop: ResidentLoopConfig
 
 
 @dataclass
@@ -476,6 +502,7 @@ class AppConfig:
     indicators: IndicatorsConfig
     strategies: StrategiesConfig
     loop_engineering: LoopEngineeringConfig
+    intelligence: IntelligenceConfig
     log_level: str
     log_file: str
     raw: dict[str, Any] = field(default_factory=dict, repr=False)
@@ -579,6 +606,13 @@ def load_config(
     indicators_cfg = config_data.get("indicators", {})
     strategies_cfg = config_data.get("strategies", {})
     symbols_cfg = config_data.get("symbols", {})
+    project_cfg = config_data.get("project", {})
+    max_symbols = int(project_cfg.get("max_symbols", 12))
+    symbols = _flatten_symbols(symbols_cfg)
+    if len(symbols) > max_symbols:
+        raise ValueError(
+            f"Configured {len(symbols)} symbols exceeds project.max_symbols={max_symbols}"
+        )
     trend_cfg = strategies_cfg.get("trend", {})
     mr_cfg = strategies_cfg.get("mean_reversion", {})
     grid_cfg = strategies_cfg.get("grid", {})
@@ -588,7 +622,6 @@ def load_config(
     decision_cfg = config_data.get("decision", {})
     execution_cfg = config_data.get("execution", {})
     ops_cfg = config_data.get("ops", {})
-    project_cfg = config_data.get("project", {})
     trade_log_cfg = config_data.get("trade_log", {})
     multi_agent_cfg = config_data.get("multi_agent", {})
     regime_cfg = config_data.get("regime", {})
@@ -598,6 +631,8 @@ def load_config(
     llm_cfg = config_data.get("llm_research", {})
     ml_cfg = config_data.get("ml", {})
     loop_cfg = config_data.get("loop_engineering", {})
+    intel_cfg = config_data.get("intelligence", {})
+    intel_loop_cfg = intel_cfg.get("loop", {}) if isinstance(intel_cfg, dict) else {}
 
     default_timeframe = str(data_cfg.get("default_timeframe", "H1"))
     timeframes = data_cfg.get("timeframes") or [default_timeframe]
@@ -655,7 +690,7 @@ def load_config(
             server=mt5_cfg.get("server"),
             timeout_ms=int(mt5_cfg.get("timeout_ms", 60000)),
         ),
-        symbols=_flatten_symbols(symbols_cfg),
+        symbols=symbols,
         symbol_groups=_symbol_groups(symbols_cfg),
         default_timeframe=default_timeframe,
         history_bars=resolved_history_bars,
@@ -935,6 +970,9 @@ def load_config(
             rollback_min_sharpe=float(ops_cfg.get("rollback_min_sharpe", 0.5)),
         ),
         project=ProjectConfig(
+            name=str(project_cfg.get("name", "AI-Loop-Trade002")),
+            max_symbols=int(project_cfg.get("max_symbols", 12)),
+            primary_timeframe=str(project_cfg.get("primary_timeframe", "M30")),
             graduation_stage=str(project_cfg.get("graduation_stage", "paper")),
             min_backtest_sharpe=float(project_cfg.get("min_backtest_sharpe", 1.0)),
             max_backtest_drawdown_pct=float(project_cfg.get("max_backtest_drawdown_pct", 20.0)),
@@ -947,7 +985,7 @@ def load_config(
         ),
         stats=StatsConfig(
             analysis_timeframe=str(stats_cfg.get("analysis_timeframe", "D1")),
-            signal_timeframe=str(stats_cfg.get("signal_timeframe", "H1")),
+            signal_timeframe=str(stats_cfg.get("signal_timeframe", "M30")),
             min_bars=int(stats_cfg.get("min_bars", 60)),
             vol_window=int(stats_cfg.get("vol_window", 20)),
             regime_vol_crisis=float(stats_cfg.get("regime_vol_crisis", 0.40)),
@@ -1020,6 +1058,26 @@ def load_config(
             stop_on_all_unstable=bool(loop_cfg.get("stop_on_all_unstable", True)),
             stop_on_all_strategies_gate_fail=bool(
                 loop_cfg.get("stop_on_all_strategies_gate_fail", True)
+            ),
+        ),
+        intelligence=IntelligenceConfig(
+            enabled=bool(intel_cfg.get("enabled", True)),
+            state_dir=str(intel_cfg.get("state_dir", "state")),
+            maker_model=str(intel_cfg.get("maker_model", "claude-sonnet-4-5")),
+            checker_model=str(intel_cfg.get("checker_model", "claude-opus-4-8")),
+            maker_candidates=int(intel_cfg.get("maker_candidates", 6)),
+            max_retries=int(intel_cfg.get("max_retries", 5)),
+            enable_prompt_cache=bool(intel_cfg.get("enable_prompt_cache", True)),
+            default_strategy=str(intel_cfg.get("default_strategy", "feature_score")),
+            loop=ResidentLoopConfig(
+                poll_seconds=int(intel_loop_cfg.get("poll_seconds", 30)),
+                review_weekday=int(intel_loop_cfg.get("review_weekday", 5)),
+                review_hour_utc=int(intel_loop_cfg.get("review_hour_utc", 6)),
+                sharpe_degrade_trigger=float(
+                    intel_loop_cfg.get("sharpe_degrade_trigger", 0.20)
+                ),
+                run_pipeline_on_bar=bool(intel_loop_cfg.get("run_pipeline_on_bar", True)),
+                sync_on_poll=bool(intel_loop_cfg.get("sync_on_poll", True)),
             ),
         ),
         log_level=str(logging_cfg.get("level", "INFO")),
