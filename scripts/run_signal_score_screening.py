@@ -21,23 +21,6 @@ from src.data.store import OHLCVStore
 # Default config is 0.15; PDF / parameter_spaces uses 0.05–0.30 step 0.05
 SCORE_VALUES = (0.05, 0.10, 0.15, 0.20, 0.25)
 
-# Best signal_score_threshold from M30 nogate grid (return-max; prefer trades>0)
-BEST_SIGNAL_SCORE_BY_SYMBOL: dict[str, float] = {
-    "#USNDAQ100": 0.25,
-    "#USSPX500": 0.25,
-    "#UK100": 0.20,
-    "USDJPY": 0.25,
-    "EURUSD": 0.25,
-    "GBPUSD": 0.25,
-    "#US30": 0.25,
-    "#Germany40": 0.20,
-    # 0 trades at all thresholds on M30 2000 bars — keep default low
-    "#Japan225": 0.05,
-    "GOLD": 0.05,
-    "SILVER": 0.05,
-    "WTI": 0.05,
-}
-
 _LOG_THRESHOLD_RE = __import__("re").compile(r"^=== threshold=([\d.]+) ===")
 _LOG_SYMBOL_RE = __import__("re").compile(r"^\s+\[\d+/\d+\]\s+(\S+)\s+\.\.\.")
 _LOG_RESULT_RE = __import__("re").compile(

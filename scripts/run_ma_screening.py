@@ -19,7 +19,7 @@ if str(PROJECT_ROOT) not in sys.path:
 
 import pandas as pd
 
-from scripts.run_adx_sideways_screening import BEST_ADX_SIDEWAYS, BEST_ADX_TREND
+from scripts.screening_params import BEST_ADX_SIDEWAYS, BEST_ADX_TREND
 from src.agents.backtest_agent import BacktestAgent
 from src.agents.regime_agent import RegimeAgent
 from src.core.config import load_config
@@ -29,22 +29,6 @@ MA_SHORT_VALUES = (3, 5, 8, 10)
 MA_LONG_VALUES = (15, 20, 30, 40)
 DEFAULT_MA_LONG = 20
 DEFAULT_MA_SHORT = 5
-
-# Best MA pair from M30 nogate sequential grid (short then long; ADX maps fixed)
-BEST_MA_BY_SYMBOL: dict[str, tuple[int, int]] = {
-    "SILVER": (8, 20),
-    "WTI": (3, 40),
-    "GOLD": (8, 40),
-    "#US30": (10, 20),
-    "#USNDAQ100": (10, 40),
-    "#Germany40": (10, 20),
-    "#Japan225": (8, 15),
-    "EURUSD": (5, 40),
-    "USDJPY": (8, 20),
-    "#USSPX500": (3, 40),
-    "GBPUSD": (5, 40),
-    "#UK100": (3, 30),
-}
 
 
 def setup_logging(level: str) -> None:

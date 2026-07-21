@@ -13,6 +13,7 @@ if str(PROJECT_ROOT) not in sys.path:
 
 import pandas as pd
 
+from scripts.screening_params import BEST_MR_BB_BY_SYMBOL, BEST_MR_RSI_BY_SYMBOL
 from src.agents.backtest_agent import BacktestAgent, ValidationReport
 from src.agents.regime_agent import RegimeAgent
 from src.core.config import load_config
@@ -20,38 +21,6 @@ from src.data.store import OHLCVStore
 
 SCREENING_BARS = 2000
 SCREENING_MC_SIMS = 100
-
-# Best RSI bands from M30 nogate comparison (return-max per symbol)
-BEST_MR_RSI_BY_SYMBOL: dict[str, tuple[float, float]] = {
-    "#US30": (25.0, 75.0),
-    "#USSPX500": (25.0, 75.0),
-    "#USNDAQ100": (35.0, 65.0),
-    "#Japan225": (30.0, 70.0),
-    "#Germany40": (25.0, 75.0),
-    "#UK100": (30.0, 70.0),
-    "GOLD": (30.0, 70.0),
-    "SILVER": (35.0, 65.0),
-    "WTI": (35.0, 65.0),
-    "EURUSD": (25.0, 75.0),
-    "GBPUSD": (25.0, 75.0),
-    "USDJPY": (35.0, 65.0),
-}
-
-# Best BB entry bands from M30 nogate comparison (return-max; RSI fixed to best map)
-BEST_MR_BB_BY_SYMBOL: dict[str, tuple[float, float]] = {
-    "#US30": (0.15, 0.85),
-    "#USSPX500": (0.15, 0.85),
-    "#USNDAQ100": (0.20, 0.80),
-    "#Japan225": (0.10, 0.90),
-    "#Germany40": (0.10, 0.90),
-    "#UK100": (0.20, 0.80),
-    "GOLD": (0.10, 0.90),
-    "SILVER": (0.15, 0.85),
-    "WTI": (0.15, 0.85),
-    "EURUSD": (0.15, 0.85),
-    "GBPUSD": (0.15, 0.85),
-    "USDJPY": (0.15, 0.85),
-}
 
 
 def setup_logging(level: str) -> None:

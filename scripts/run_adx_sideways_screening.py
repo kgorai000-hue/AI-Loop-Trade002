@@ -13,42 +13,11 @@ if str(PROJECT_ROOT) not in sys.path:
 
 import pandas as pd
 
+from scripts.screening_params import BEST_ADX_TREND
 from src.agents.backtest_agent import BacktestAgent
 from src.agents.regime_agent import RegimeAgent
 from src.core.config import load_config
 from src.data.store import OHLCVStore
-
-# Best adx_trend_threshold from prior M30 grid (return-max)
-BEST_ADX_TREND: dict[str, float] = {
-    "#US30": 26.0,
-    "SILVER": 18.0,
-    "#Germany40": 18.0,
-    "#Japan225": 30.0,
-    "GOLD": 24.0,
-    "USDJPY": 28.0,
-    "GBPUSD": 24.0,
-    "#UK100": 24.0,
-    "EURUSD": 30.0,
-    "WTI": 20.0,
-    "#USSPX500": 26.0,
-    "#USNDAQ100": 30.0,
-}
-
-# Best adx_sideways_threshold from M30 nogate grid (return-max; trend ADX fixed above)
-BEST_ADX_SIDEWAYS: dict[str, float] = {
-    "#US30": 15.0,
-    "GOLD": 15.0,
-    "#Germany40": 22.0,
-    "USDJPY": 15.0,
-    "#Japan225": 22.0,
-    "GBPUSD": 15.0,
-    "EURUSD": 15.0,
-    "#USSPX500": 15.0,
-    "#UK100": 15.0,
-    "SILVER": 24.0,
-    "WTI": 15.0,
-    "#USNDAQ100": 18.0,
-}
 
 SIDEWAYS_VALUES = (15, 18, 20, 22, 24)
 

@@ -1,7 +1,7 @@
 """Central adopted-parameter table for M30 screening (return-max, gates OFF).
 
-Imports maps from screening scripts so there is one export surface
-(Excel + DataFrame) without duplicating values.
+Maps live in scripts/screening_params.py; this module is the export surface
+(Excel + DataFrame + apply_adopted_params).
 """
 from __future__ import annotations
 
@@ -16,26 +16,15 @@ if str(PROJECT_ROOT) not in sys.path:
 
 import pandas as pd
 
-from scripts.run_adx_sideways_screening import BEST_ADX_SIDEWAYS, BEST_ADX_TREND
-from scripts.run_ma_screening import BEST_MA_BY_SYMBOL
-from scripts.run_signal_score_screening import BEST_SIGNAL_SCORE_BY_SYMBOL
-from scripts.run_symbol_screening import BEST_MR_BB_BY_SYMBOL, BEST_MR_RSI_BY_SYMBOL
-
-# Config symbol order
-SYMBOL_ORDER = [
-    "#US30",
-    "#USSPX500",
-    "#USNDAQ100",
-    "#Japan225",
-    "#Germany40",
-    "#UK100",
-    "GOLD",
-    "SILVER",
-    "WTI",
-    "EURUSD",
-    "GBPUSD",
-    "USDJPY",
-]
+from scripts.screening_params import (
+    BEST_ADX_SIDEWAYS,
+    BEST_ADX_TREND,
+    BEST_MA_BY_SYMBOL,
+    BEST_MR_BB_BY_SYMBOL,
+    BEST_MR_RSI_BY_SYMBOL,
+    BEST_SIGNAL_SCORE_BY_SYMBOL,
+    SYMBOL_ORDER,
+)
 
 PROTOCOL = {
     "timeframe": "M30",
@@ -96,15 +85,15 @@ def export_excel(path: Path) -> Path:
     meta = pd.DataFrame([{**PROTOCOL, "generated_at_utc": datetime.now(timezone.utc).isoformat()}])
     sources = pd.DataFrame(
         [
-            {"param": "mr_rsi", "map": "BEST_MR_RSI_BY_SYMBOL", "source": "scripts/run_symbol_screening.py"},
-            {"param": "mr_bb", "map": "BEST_MR_BB_BY_SYMBOL", "source": "scripts/run_symbol_screening.py"},
-            {"param": "adx_trend", "map": "BEST_ADX_TREND", "source": "scripts/run_adx_sideways_screening.py"},
-            {"param": "adx_sideways", "map": "BEST_ADX_SIDEWAYS", "source": "scripts/run_adx_sideways_screening.py"},
-            {"param": "ma_short/long", "map": "BEST_MA_BY_SYMBOL", "source": "scripts/run_ma_screening.py"},
+            {"param": "mr_rsi", "map": "BEST_MR_RSI_BY_SYMBOL", "source": "scripts/screening_params.py"},
+            {"param": "mr_bb", "map": "BEST_MR_BB_BY_SYMBOL", "source": "scripts/screening_params.py"},
+            {"param": "adx_trend", "map": "BEST_ADX_TREND", "source": "scripts/screening_params.py"},
+            {"param": "adx_sideways", "map": "BEST_ADX_SIDEWAYS", "source": "scripts/screening_params.py"},
+            {"param": "ma_short/long", "map": "BEST_MA_BY_SYMBOL", "source": "scripts/screening_params.py"},
             {
                 "param": "signal_score",
                 "map": "BEST_SIGNAL_SCORE_BY_SYMBOL",
-                "source": "scripts/run_signal_score_screening.py",
+                "source": "scripts/screening_params.py",
             },
         ]
     )

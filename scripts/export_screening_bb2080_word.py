@@ -1,27 +1,20 @@
 from __future__ import annotations
 
+import sys
 from pathlib import Path
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
 
 import pandas as pd
 from docx import Document
 
-PROJECT_ROOT = Path(__file__).resolve().parents[1]
+from scripts.screening_params import BEST_MR_RSI_BY_SYMBOL, rsi_band_label
+
 BASE = PROJECT_ROOT / "data/reports"
 
-BEST_RSI = {
-    "#US30": "25/75",
-    "#USSPX500": "25/75",
-    "#USNDAQ100": "35/65",
-    "#Japan225": "30/70",
-    "#Germany40": "25/75",
-    "#UK100": "30/70",
-    "GOLD": "30/70",
-    "SILVER": "35/65",
-    "WTI": "35/65",
-    "EURUSD": "25/75",
-    "GBPUSD": "25/75",
-    "USDJPY": "35/65",
-}
+BEST_RSI = {symbol: rsi_band_label(symbol) for symbol in BEST_MR_RSI_BY_SYMBOL}
 
 RSI_FILES = {
     "30/70": BASE / "screening_M30_2000bars_nogate_20260715_133134.xlsx",
